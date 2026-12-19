@@ -197,7 +197,7 @@ export default function SignUpPage() {
           aria-modal="true"
           aria-labelledby="signup-google-title"
         >
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-[#2B4C73] bg-white dark:bg-[#0F243E] p-6 sm:p-7 shadow-2xl animate-toast-in">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl animate-toast-in">
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">

@@ -66,7 +66,7 @@ export default function FeaturesPage() {
           <div className="mt-12 text-center">
             <Link
               href="/demo"
-              className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-5 py-3.5 text-center font-extrabold tracking-wide text-white shadow-lg hover:scale-[1.02] transition-transform sm:px-7"
+              className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#0F766E] hover:from-[#0F766E] hover:to-[#0F2C59] px-5 py-3.5 text-center font-extrabold tracking-wide text-white shadow-lg hover:scale-[1.02] transition-all sm:px-7"
             >
               See it in the Live CRM Demo <ArrowRight className="h-5 w-5" />
             </Link>
