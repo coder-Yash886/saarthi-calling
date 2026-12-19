@@ -88,27 +88,15 @@
     text-wrap: balance;
   }
 
-  @keyframes rotate-grid {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-  @keyframes spin-slow {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-  @keyframes float {
-    from { transform: translateY(0) translateX(0); }
-    to { transform: translateY(-20px) translateX(10px); }
-  }
-  @keyframes float-delayed {
-    from { transform: translateY(0) translateX(0); }
-    to { transform: translateY(-15px) translateX(-10px); }
-  }
-  @keyframes pulse-glow {
-    0%, 100% { opacity: 0.4; transform: scale(1); }
-    50% { opacity: 0.8; transform: scale(1.1); }
-  }
   /* Metrics ticker: glide left, duplicate content loops seamlessly. */
+  @keyframes orbit-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes orbit-counter {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+  }
   @keyframes marquee {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
@@ -122,11 +110,6 @@
     to { transform: translateY(0); opacity: 1; }
   }
 
-  .animate-rotate-grid { animation: rotate-grid 20s linear infinite; }
-  .animate-spin-slow { animation: spin-slow 40s linear infinite; }
-  .animate-float { animation: float 6s ease-in-out infinite alternate; }
-  .animate-float-delayed { animation: float-delayed 8s ease-in-out infinite alternate; }
-  .animate-pulse-glow { animation: pulse-glow 4s ease-in-out infinite; }
   .animate-marquee { animation: marquee 28s linear infinite; }
   .animate-marquee:hover { animation-play-state: paused; }
   .animate-page-flip { animation: page-flip 0.55s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
@@ -148,13 +131,45 @@
   animation: coin-spin 6s linear infinite;
 }
 
+.animate-orbit-spin {
+  animation: orbit-spin 70s linear infinite;
+}
+.animate-orbit-counter {
+  animation: orbit-counter 70s linear infinite;
+}
+
+/* Pause the whole loop when the pointer is over the orbit (or any card).
+   Higher specificity than the animation shorthand above. */
+@media (hover: hover) {
+  .group:hover .animate-orbit-spin,
+  .group:hover .animate-orbit-counter {
+    animation-play-state: paused;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
-  .animate-rotate-grid,
-  .animate-spin-slow,
-  .animate-float,
-  .animate-float-delayed,
+  .animate-page-flip,
+  .animate-toast-in,
+  .animate-orbit-spin,
+  .animate-orbit-counter,
   .animate-coin-spin {
     animation: none;
   }
+}
+
+/* Ensure native <select> dropdowns and <option> items are crisp and readable in both Light and Dark themes */
+select {
+  color-scheme: light;
+}
+select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+html.dark select {
+  color-scheme: dark;
+}
+html.dark select option {
+  background-color: #0f172a;
+  color: #f8fafc;
 }

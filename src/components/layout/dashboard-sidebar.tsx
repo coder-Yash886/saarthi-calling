@@ -10,7 +10,6 @@ import {
   Briefcase,
   BarChart3,
   LogOut,
-  ChevronRight,
 } from "lucide-react";
 import { LogoBadge } from "./logo-badge";
 import { cn } from "@/lib/utils";
@@ -46,49 +45,50 @@ function KanbanIcon({ className }: { className?: string }) {
   );
 }
 
-export function DashboardSidebar() {
+interface DashboardSidebarProps {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: DashboardSidebarProps) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = React.useState(false);
 
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 w-64 bg-card border-r border-border transition-all duration-300",
-        collapsed ? "translate-x-[-100%]" : "translate-x-0",
+        "fixed inset-y-0 left-0 z-50 w-64 bg-card/95 backdrop-blur-xl border-r border-border shadow-xl lg:shadow-none transition-transform duration-300 ease-out lg:translate-x-0 lg:z-30",
+        mobileOpen ? "translate-x-0" : "-translate-x-full",
       )}
     >
       <div className="flex h-full flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <LogoBadge size={34} className="hidden sm:block" />
-            <span className={cn("font-bold text-foreground", collapsed ? "hidden" : "block")}>
+        <div className="flex items-center justify-between px-5 h-16 border-b border-border">
+          <Link href="/dashboard" className="flex items-center gap-3" onClick={onCloseMobile}>
+            <LogoBadge size={34} />
+            <span className="font-extrabold tracking-tight text-foreground">
               Saarthi Calling
             </span>
-          </div>
+          </Link>
           <button
-            onClick={() => setCollapsed(!collapsed)}
-            className="p-1.5 text-muted-foreground hover:text-accent rounded-md"
-            aria-label="Toggle sidebar"
+            type="button"
+            onClick={onCloseMobile}
+            className="lg:hidden p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md"
+            aria-label="Close sidebar"
           >
-            {collapsed ? (
-              <ChevronRight className="h-5 w-5" />
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="18" y1="18" x2="6" y2="6" />
-              </svg>
-            )}
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="18" y1="18" x2="6" y2="6" />
+            </svg>
           </button>
         </div>
 
@@ -100,15 +100,16 @@ export function DashboardSidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={onCloseMobile}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors",
+                  "flex items-center gap-3 px-3 py-2.5 text-sm font-semibold rounded-xl transition-all",
                   active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-accent/15 hover:text-foreground",
                 )}
               >
-                <Icon className={cn("h-5 w-5", active && "text-primary-foreground")} />
-                <span className={cn(collapsed ? "hidden" : "block")}>{item.label}</span>
+                <Icon className={cn("h-5 w-5 shrink-0", active && "text-primary-foreground")} />
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}
@@ -120,7 +121,7 @@ export function DashboardSidebar() {
               DS
             </div>
             <div className="flex flex-col min-w-0">
-              <span className={cn("text-sm font-semibold text-foreground", collapsed ? "hidden" : "block")}>
+              <span className="text-sm font-semibold text-foreground truncate">
                 Demo User
               </span>
               <span className="text-xs text-muted-foreground">saarthi.demo@example.com</span>

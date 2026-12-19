@@ -235,7 +235,7 @@ export default function DemoPage() {
 
           <div className="grid min-w-0 grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-3">
             <div className="w-full max-w-full min-w-0 space-y-3 lg:col-span-2">
-              <div className="min-w-0 rounded-2xl border border-slate-300/80 dark:border-[#2B4C73] bg-card p-3 shadow-sm sm:p-4">
+              <div className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md p-3 shadow-sm sm:p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Filter className="h-4 w-4 text-accent dark:text-sky-300" />
                   <span className="min-w-0 break-words text-xs font-extrabold uppercase tracking-[0.18em] text-foreground">AI Smart Filter · by status</span>
@@ -304,7 +304,7 @@ export default function DemoPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="add-lead-title"
-            className="w-full min-w-0 max-w-md rounded-t-3xl sm:rounded-3xl border border-slate-300 dark:border-[#2B4C73] bg-card p-4 shadow-2xl animate-toast-in max-h-[92vh] overflow-y-auto sm:p-6"
+            className="w-full min-w-0 max-w-md rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-[#2B4C73] bg-white dark:bg-[#0F243E] text-slate-900 dark:text-slate-100 p-4 shadow-2xl animate-toast-in max-h-[92vh] overflow-y-auto sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-5 flex items-center justify-between">
@@ -327,7 +327,7 @@ export default function DemoPage() {
               </div>
               <div>
                 <label htmlFor="lead-phone" className="mb-1.5 block text-sm font-bold text-foreground">Phone number *</label>
-                <input id="lead-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 XXXXX XXXXX" inputMode="tel" className={inputCls} />
+                <input id="lead-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="e.g. +91 98765 43210 or +1 415 555 2671" inputMode="tel" className={inputCls} />
               </div>
               <div className="grid min-w-0 grid-cols-2 gap-3">
                 <div>
@@ -340,9 +340,16 @@ export default function DemoPage() {
                     {ADDABLE_STATUSES.map((s) => (
                       <option key={s} value={s}>{statusLabels[s]}</option>
                     ))}
+                    <option value="other">Other</option>
                   </select>
                 </div>
               </div>
+              {form.status === "other" && (
+                <div>
+                  <label htmlFor="lead-custom-status" className="mb-1.5 block text-sm font-bold text-foreground">Custom status</label>
+                  <input id="lead-custom-status" placeholder="Enter custom status..." className={inputCls} />
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button type="button" variant="outline" className="min-w-0 flex-1 font-bold" onClick={() => setShowAdd(false)}>Cancel</Button>
                 <Button type="submit" className="min-w-0 flex-1 font-extrabold tracking-wide">Add Lead</Button>
@@ -370,7 +377,7 @@ function AnimateLeads({ children }: { children: React.ReactNode }) {
 
 function KPIStat({ label, value, icon: Icon }: { label: string; value: React.ReactNode; icon: React.ComponentType<React.SVGProps<SVGSVGElement>> }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-300/80 dark:border-[#2B4C73] bg-card p-3 shadow-sm sm:p-5">
+    <div className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md p-3 shadow-sm sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 break-words text-[11px] font-extrabold uppercase leading-tight tracking-wider text-muted-foreground [overflow-wrap:anywhere] sm:text-xs">{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-600/10 dark:bg-sky-400/15 text-teal-700 dark:text-sky-300 animate-coin-spin [animation-duration:7s]">
@@ -384,7 +391,7 @@ function KPIStat({ label, value, icon: Icon }: { label: string; value: React.Rea
 
 function LeadCard({ lead, onCall, waLink }: { lead: DemoLead; onCall: () => void; waLink: string }) {
   return (
-    <article className="group flex w-full max-w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2.5 rounded-2xl border border-slate-300/80 dark:border-[#2B4C73] bg-card p-3 shadow-sm hover:border-[#0D9488]/70 dark:hover:border-sky-400/70 hover:shadow-md transition-all sm:p-3.5">
+    <article className="group flex w-full max-w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md p-3 shadow-sm hover:border-[#0D9488]/70 dark:hover:border-sky-400/70 hover:shadow-md transition-all sm:p-3.5">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0F2C59] to-[#0D9488] dark:from-sky-500 dark:to-teal-500 text-white text-xs font-extrabold">
           {lead.name.split(" ").map((n) => n[0]).join("")}
@@ -498,7 +505,7 @@ function DialerPanel({
   }
 
   return (
-    <div className="min-w-0 rounded-3xl border border-slate-300/80 dark:border-[#2B4C73] bg-card p-4 shadow-lg sm:p-6">
+    <div className="min-w-0 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md p-4 shadow-lg sm:p-6 lg:sticky lg:top-24">
       <h2 className="text-lg font-extrabold tracking-wide text-foreground mb-1">Quick Dialer</h2>
       <p className="text-xs text-muted-foreground mb-4">Type any number — or tap Place Call on a lead.</p>
       <div className="space-y-3">
@@ -509,9 +516,9 @@ function DialerPanel({
             value={dialNumber}
             onChange={(e) => setDialNumber(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && onPlaceCall()}
-            placeholder="+91 XXXXX XXXXX"
+            placeholder="e.g. +91 98765 43210 or +1 415 555 2671"
             inputMode="tel"
-            className="w-full min-w-0 rounded-xl border border-input bg-background py-3 pl-9 pr-3 text-lg font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-sky-400"
+            className="w-full min-w-0 rounded-xl border border-input bg-background py-3 pl-9 pr-3 text-base sm:text-lg font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-sky-400"
           />
         </label>
         <Button className="w-full min-w-0 py-3 font-extrabold tracking-wide" onClick={onPlaceCall}>

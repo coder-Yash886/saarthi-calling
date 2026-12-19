@@ -8,7 +8,6 @@ import { SUPPORT_PHONE, SUPPORT_PHONE_HREF, SUPPORT_EMAIL, KARYA_SAARTHI_URL } f
 const footerLinks = {
   Product: [
     { href: "/features", label: "Features" },
-    { href: "/pricing", label: "Pricing" },
     { href: "/demo", label: "Live Demo" },
     { href: "/how-it-works", label: "How It Works" },
   ],
@@ -53,7 +52,7 @@ const socialLinks = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-300/80 bg-white text-slate-700 dark:border-[#2B4C73] dark:bg-[#0B192C] dark:text-slate-300">
+    <footer className="border-t border-slate-200 bg-slate-50/90 text-slate-700 dark:border-[#2B4C73] dark:bg-[#0B192C] dark:text-slate-300">
       <div className="w-full px-4 py-10 sm:px-8 md:py-14 lg:px-12 xl:px-16">
         <div className="grid min-w-0 grid-cols-2 gap-6 sm:gap-8 md:grid-cols-4">
           <div className="col-span-2 min-w-0 space-y-5 md:col-span-1">
@@ -112,15 +111,9 @@ export function Footer() {
               <Phone className="h-5 w-5 text-[#0D9488] dark:text-sky-300 shrink-0" />
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Phone</p>
-                <div className="flex flex-wrap items-center gap-x-1.5">
-                  <a href={SUPPORT_PHONE_HREF} aria-label={`Call us at ${SUPPORT_PHONE}`} className="text-sm font-semibold text-slate-800 dark:text-slate-100 hover:text-[#0D9488] dark:hover:text-sky-300 transition-colors">
-                    {SUPPORT_PHONE}
-                  </a>
-                  <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
-                  <Link href="/contact?from=footer" className="text-sm font-semibold text-[#0D9488] dark:text-sky-300 hover:underline">
-                    Contact page
-                  </Link>
-                </div>
+                <a href={SUPPORT_PHONE_HREF} aria-label={`Call us at ${SUPPORT_PHONE}`} className="text-sm font-semibold text-slate-800 dark:text-slate-100 hover:text-[#0D9488] dark:hover:text-sky-300 transition-colors">
+                  {SUPPORT_PHONE}
+                </a>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -150,19 +143,6 @@ export function Footer() {
             </a>
             . All rights reserved.
           </p>
-          <a
-            href="https://www.instagram.com/karyasaarthi/"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Instagram — Karya Saarthi"
-            title="Instagram — @karyasaarthi"
-            className="group inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-300 dark:border-[#2B4C73] bg-[#F8FAFC] dark:bg-[#102A43] py-1.5 pl-2 pr-3.5 text-sm font-bold text-slate-700 dark:text-sky-200 transition-all hover:scale-[1.03] hover:shadow-[0_0_16px_rgba(219,39,119,0.35)] hover:bg-gradient-to-r hover:from-amber-500/15 hover:via-pink-500/15 hover:to-purple-500/15 hover:border-pink-400 hover:text-pink-600 dark:hover:text-pink-300"
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white transition-transform group-hover:scale-110">
-              <InstagramIcon size={15} />
-            </span>
-            @karyasaarthi
-          </a>
         </div>
       </div>
     </footer>

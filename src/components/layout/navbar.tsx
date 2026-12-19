@@ -13,7 +13,6 @@ const navLinks = [
   { href: "/features", label: "Features" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/demo", label: "Live CRM Demo" },
-  { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -71,12 +70,12 @@ export function Navbar() {
               <User className="h-4 w-4" /> Login
             </Button>
           </Link>
-          <Link href="/login?mode=demo">
+          <Link href="/signup">
             <Button
               size="sm"
-              className="flex items-center gap-1.5 bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#EA580C] hover:from-[#0D9488] hover:to-[#0F2C59] text-white font-extrabold px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all"
+              className="flex items-center gap-1.5 bg-gradient-to-r from-[#0D9488] to-[#0F766E] hover:from-[#0F766E] hover:to-[#0F2C59] text-white font-extrabold px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all"
             >
-              Start Free <ArrowRight className="h-4 w-4" />
+              Get Started <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
         </div>
@@ -117,9 +116,9 @@ export function Navbar() {
                   <User className="mr-2 h-4 w-4" /> Login
                 </Button>
               </Link>
-              <Link href="/login?mode=demo" onClick={() => setOpen(false)} className="flex-1">
-                <Button className="w-full font-extrabold bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#EA580C] text-white">
-                  Start Free <ArrowRight className="ml-2 h-4 w-4" />
+              <Link href="/signup" onClick={() => setOpen(false)} className="flex-1">
+                <Button className="w-full font-extrabold bg-gradient-to-r from-[#0D9488] to-[#0F766E] hover:from-[#0F766E] hover:to-[#0F2C59] text-white">
+                  Get Started <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
             </div>

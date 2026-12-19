@@ -88,14 +88,23 @@ export default function ForgotPasswordPage() {
     { n: 3, label: "New password" },
   ];
 
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
+
   return (
     <div className="relative flex flex-1 w-full min-w-0 max-w-full items-center justify-center overflow-hidden bg-background px-3 py-10 sm:px-4">
-      <Link
-        href="/login"
-        className="absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 text-sm font-bold tracking-wide text-[#0F2C59] dark:text-sky-100 hover:text-[#0D9488] dark:hover:text-sky-300 px-3 py-2 rounded-lg border border-slate-300 dark:border-[#2B4C73] bg-white/80 dark:bg-[#102A43]/80 backdrop-blur transition-colors"
+      <button
+        type="button"
+        onClick={handleBack}
+        className="absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 text-sm font-bold tracking-wide text-[#0F2C59] dark:text-sky-100 hover:text-[#0D9488] dark:hover:text-sky-300 px-3.5 py-2 rounded-xl border border-slate-300/80 dark:border-[#2B4C73] bg-white/85 dark:bg-[#102A43]/85 backdrop-blur-md shadow-sm hover:shadow-md transition-all cursor-pointer"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to Login Page
-      </Link>
+        <ArrowLeft className="h-4 w-4" /> Back
+      </button>
 
       <div className="w-full min-w-0 max-w-md">
         <div className="flex flex-col items-center mb-8">
@@ -153,7 +162,7 @@ export default function ForgotPasswordPage() {
                     onChange={(e) => setIdentifier(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && toStep2()}
                     type="text"
-                    autoComplete="email"
+                    autoComplete="off"
                     placeholder="name@company.com or +91 …"
                     className={inputCls}
                   />
@@ -188,7 +197,7 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => handleOtpChange(i, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(i, e)}
                       inputMode="numeric"
-                      autoComplete={i === 0 ? "one-time-code" : "off"}
+                      autoComplete="off"
                       aria-label={`Digit ${i + 1}`}
                       className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-background text-center text-xl font-extrabold text-foreground focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-sky-400 sm:flex-none sm:w-12"
                     />
@@ -230,6 +239,7 @@ export default function ForgotPasswordPage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     type={showNew ? "text" : "password"}
+                    autoComplete="new-password"
                     placeholder="At least 8 characters"
                     className={`${inputCls} pr-11`}
                   />
@@ -248,6 +258,7 @@ export default function ForgotPasswordPage() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && resetPassword()}
                     type={showConfirm ? "text" : "password"}
+                    autoComplete="new-password"
                     placeholder="Re-enter your new password"
                     className={`${inputCls} pr-11`}
                   />

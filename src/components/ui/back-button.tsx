@@ -1,33 +1,39 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 /**
- * Smart back button:
- * - Header navigation is the primary way around the site, so pages reached
- *   from the Header (or by direct URL) show NO back button at all.
- * - Footer links append `?from=footer`; only then does this render a single
- *   clean "← Back to Home" that returns to `/`.
- * Login has its own always-visible Back to Home link; Forgot Password has
- * its own Back to Login Page link — neither uses this component.
+ * Prominent Back button that navigates to the previous page via router.back(),
+ * falling back to `href` (default `/`) if there is no browser history.
  */
-export function BackButton({ label = "Back to Home", href = "/", className = "" }: { label?: string; href?: string; className?: string }) {
-  const search = React.useSyncExternalStore(
-    () => () => {},
-    () => window.location.search,
-    () => "",
-  );
+export function BackButton({
+  label = "Back",
+  href = "/",
+  className = "",
+}: {
+  label?: string;
+  href?: string;
+  className?: string;
+}) {
+  const router = useRouter();
 
-  if (new URLSearchParams(search).get("from") !== "footer") return null;
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(href);
+    }
+  }
 
   return (
-    <Link
-      href={href}
-      className={`inline-flex items-center gap-1.5 text-sm font-extrabold tracking-wide text-[#0F2C59] dark:text-sky-100 hover:text-[#0D9488] dark:hover:text-sky-300 transition-colors px-3 py-1.5 rounded-lg border border-transparent hover:bg-slate-100 dark:hover:bg-[#102A43] animate-toast-in ${className}`}
+    <button
+      type="button"
+      onClick={handleBack}
+      className={`inline-flex items-center gap-1.5 text-sm font-extrabold tracking-wide text-[#0F2C59] dark:text-sky-100 hover:text-[#0D9488] dark:hover:text-sky-300 transition-all px-3.5 py-2 rounded-xl border border-slate-300/80 dark:border-[#2B4C73] bg-white/85 dark:bg-[#102A43]/85 backdrop-blur-md shadow-sm hover:shadow-md cursor-pointer ${className}`}
     >
       <ArrowLeft className="h-4 w-4" /> {label}
-    </Link>
+    </button>
   );
 }

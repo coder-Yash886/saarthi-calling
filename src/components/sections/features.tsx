@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Phone, MessageCircle, Layout, Tag, Users, BarChart3, Upload, MousePointerClick, BellRing, Trophy, ArrowRight } from "lucide-react";
+import { Phone, MessageCircle, Layout, Tag, Users, BarChart3, Upload, MousePointerClick, BellRing, Trophy } from "lucide-react";
 
 const features = [
   {
@@ -43,11 +43,11 @@ const workflow = [
   { n: "04", icon: Trophy, title: "Close Deals", desc: "Track the pipeline and win more business." },
 ];
 
-const nodePositions = [
-  "top-0 left-1/2 -translate-x-1/2",
-  "right-0 top-1/2 -translate-y-1/2 translate-x-2",
-  "bottom-0 left-1/2 -translate-x-1/2",
-  "left-0 top-1/2 -translate-y-1/2 -translate-x-2",
+const orbitPositions = [
+  "top-[36px] left-1/2 -translate-x-1/2",
+  "right-2 top-1/2 -translate-y-1/2",
+  "bottom-[36px] left-1/2 -translate-x-1/2",
+  "left-2 top-1/2 -translate-y-1/2",
 ];
 
 export function Features() {
@@ -75,56 +75,51 @@ export function Features() {
           </p>
         </div>
 
-        {/* Mobile / tablet: simple 2×2 grid */}
-        <div className="mt-10 grid min-w-0 grid-cols-2 gap-3 sm:gap-4 md:hidden">
+        {/* Mobile / tablet: clean stacked grid */}
+        <div className="mt-10 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 min-[1025px]:hidden">
           {workflow.map((s) => (
             <WorkflowCard key={s.n} step={s} />
           ))}
         </div>
 
-        {/* Desktop: rotating circular orbital flowchart */}
-        <div className="relative mx-auto mt-12 hidden aspect-square w-full max-w-[580px] md:block" aria-label="Workflow: Import Leads, One-Tap Dial, Auto Follow-Up, Close Deals">
-          <div className="absolute inset-10 rounded-full border-2 border-dashed border-teal-500/40 dark:border-sky-400/35 animate-spin-slow">
-            <span aria-hidden="true" className="absolute left-1/2 top-0 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: "radial-gradient(circle at 32% 30%, #ffffff 0%, #7dd3fc 38%, #0284c7 72%, #0c4a6e 100%)", boxShadow: "0 0 14px 3px rgba(56,189,248,0.55)" }} />
-            <span aria-hidden="true" className="absolute bottom-0 left-1/2 h-3.5 w-3.5 -translate-x-1/2 translate-y-1/2 rounded-full" style={{ background: "radial-gradient(circle at 32% 30%, #fff7ed 0%, #fbbf24 40%, #d97706 74%, #92400e 100%)", boxShadow: "0 0 12px 3px rgba(245,158,11,0.5)" }} />
-          </div>
-          <div className="absolute inset-24 rounded-full border border-amber-500/30" />
-          <div className="absolute top-1/2 left-1/2 flex h-32 w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-gradient-to-br from-[#0F2C59] to-[#0D9488] dark:from-[#1E3A5F] dark:to-[#0D9488] text-white shadow-2xl text-center px-3">
-            <Phone className="h-6 w-6 mb-1" />
-            <span className="text-xs font-extrabold tracking-wide leading-tight">Saarthi Calling Loop</span>
-          </div>
-          {workflow.map((s, i) => (
-            <div key={s.n} className={`absolute ${nodePositions[i]}`}>
-              <div className="group w-44 rounded-2xl border border-slate-300/80 dark:border-[#2B4C73] bg-card p-4 shadow-xl text-left transition-transform hover:scale-105">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600/10 dark:bg-sky-400/15 text-teal-700 dark:text-sky-300 group-hover:animate-coin-spin [animation-duration:1.4s]">
-                    <s.icon className="h-4 w-4" />
-                  </span>
-                  <span className="text-[11px] font-extrabold tracking-widest text-[#0D9488] dark:text-sky-300">STEP {s.n}</span>
+        {/* Desktop (1025px+): the 4 step cards slowly orbit the fixed center badge.
+            The outer layer carries the orbit; each card counter-rotates so its
+            text stays perfectly upright. Hovering any card pauses the loop. */}
+        <div
+          className="group relative mx-auto mt-12 hidden aspect-square w-full max-w-[580px] min-[1025px]:block"
+          aria-label="Workflow: Import Leads, One-Tap Dial, Auto Follow-Up, Close Deals"
+        >
+          <div className="absolute inset-0 animate-orbit-spin">
+            {workflow.map((s, i) => (
+              <div key={s.n} className={`absolute ${orbitPositions[i]}`}>
+                <div className="animate-orbit-counter">
+                  <WorkflowCard step={s} orbit />
                 </div>
-                <h3 className="mt-2 min-w-0 break-words font-extrabold leading-tight tracking-wide text-foreground">{s.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{s.desc}</p>
               </div>
-            </div>
-          ))}
-          <ArrowRight className="absolute right-[13%] top-[18%] h-5 w-5 text-teal-600 dark:text-sky-300 rotate-[35deg]" aria-hidden="true" />
-          <ArrowRight className="absolute right-[13%] bottom-[18%] h-5 w-5 text-teal-600 dark:text-sky-300 rotate-[145deg]" aria-hidden="true" />
-          <ArrowRight className="absolute left-[13%] bottom-[18%] h-5 w-5 text-teal-600 dark:text-sky-300 rotate-[215deg]" aria-hidden="true" />
-          <ArrowRight className="absolute left-[13%] top-[18%] h-5 w-5 text-teal-600 dark:text-sky-300 rotate-[325deg]" aria-hidden="true" />
+            ))}
+          </div>
+          <div className="absolute left-1/2 top-1/2 z-10 flex h-32 w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-gradient-to-br from-[#0F2C59] to-[#0D9488] px-3 text-center text-white shadow-2xl dark:from-[#1E3A5F] dark:to-[#0D9488]">
+            <Phone className="mb-1 h-6 w-6" />
+            <span className="text-xs font-extrabold leading-tight tracking-wide">Saarthi Calling Loop</span>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-function WorkflowCard({ step }: { step: (typeof workflow)[number] }) {
+function WorkflowCard({ step, orbit = false }: { step: (typeof workflow)[number]; orbit?: boolean }) {
   const Icon = step.icon;
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-300/80 dark:border-[#2B4C73] bg-card p-3.5 shadow-sm sm:p-4">
+    <div
+      className={`min-w-0 rounded-2xl border border-slate-300/80 dark:border-[#2B4C73] bg-card text-left shadow-sm transition-transform hover:scale-105 ${
+        orbit ? "w-44 shrink-0 p-3 shadow-xl" : "p-3.5 sm:p-4"
+      }`}
+    >
       <span className="text-[11px] font-extrabold tracking-widest text-[#0D9488] dark:text-sky-300">STEP {step.n}</span>
       <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-        <Icon className="h-5 w-5 text-teal-700 dark:text-sky-300" />
-        <h3 className="font-extrabold tracking-wide text-foreground leading-tight">{step.title}</h3>
+        <Icon className={`text-teal-700 dark:text-sky-300 ${orbit ? "h-4 w-4" : "h-5 w-5"}`} />
+        <h3 className={`font-extrabold tracking-wide text-foreground leading-tight ${orbit ? "text-sm" : ""}`}>{step.title}</h3>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{step.desc}</p>
     </div>

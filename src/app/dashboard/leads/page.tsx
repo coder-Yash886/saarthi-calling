@@ -5,6 +5,7 @@ import { Search, Phone, X, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LEADS } from "@/data/seed";
 import { cn } from "@/lib/utils";
+import { useDashboardSearch } from "@/components/layout/dashboard-layout";
 
 const statusLabels: Record<string, string> = {
   new: "New Lead",
@@ -24,6 +25,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default function LeadsDialer() {
+  const { searchQuery } = useDashboardSearch();
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
   const [dialerOpen, setDialerOpen] = React.useState(false);
@@ -32,11 +34,13 @@ export default function LeadsDialer() {
   const [callSeconds, setCallSeconds] = React.useState(0);
   const [callLog, setCallLog] = React.useState<string[]>([]);
 
+  const combinedSearch = (search || searchQuery).trim().toLowerCase();
   const filtered = LEADS.filter((l) => {
     const matchSearch =
-      l.name.toLowerCase().includes(search.toLowerCase()) ||
-      l.phone.includes(search) ||
-      l.city.toLowerCase().includes(search.toLowerCase());
+      !combinedSearch ||
+      l.name.toLowerCase().includes(combinedSearch) ||
+      l.phone.includes(combinedSearch) ||
+      l.city.toLowerCase().includes(combinedSearch);
     const matchStatus = statusFilter === "all" || l.status === statusFilter;
     return matchSearch && matchStatus;
   });

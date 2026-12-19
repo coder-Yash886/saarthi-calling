@@ -4,10 +4,60 @@ import React from "react";
 import { DashboardSidebar } from "@/components/layout/dashboard-sidebar";
 import { LogoBadge, BrandName } from "@/components/layout/logo-badge";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { Phone, Bell, Search } from "lucide-react";
+import { Phone, Bell, Search, User, CheckCheck, Clock, PhoneIncoming } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+
+interface DashboardSearchContextValue {
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+}
+
+const DashboardSearchContext = React.createContext<DashboardSearchContextValue>({
+  searchQuery: "",
+  setSearchQuery: () => {},
+});
+
+export function useDashboardSearch() {
+  return React.useContext(DashboardSearchContext);
+}
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  detail: string;
+  time: string;
+  unread: boolean;
+  type: "call" | "followup";
+}
+
+const INITIAL_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: "n1",
+    title: "Callback due: Aarav Sharma",
+    detail: "Follow-up scheduled for 2BHK Whitefield inquiry.",
+    time: "5m ago",
+    unread: true,
+    type: "followup",
+  },
+  {
+    id: "n2",
+    title: "Missed call from Priya Nair",
+    detail: "+91 98450 22190 • Auto-logged to 1-Tap Dialer.",
+    time: "18m ago",
+    unread: true,
+    type: "call",
+  },
+  {
+    id: "n3",
+    title: "Site visit confirmed",
+    detail: "Rohan Verma confirmed tomorrow at 11:00 AM.",
+    time: "1h ago",
+    unread: false,
+    type: "followup",
+  },
+];
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -16,57 +66,144 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = usePathname();
   const [mobileSidebar, setMobileSidebar] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [notifOpen, setNotifOpen] = React.useState(false);
+  const [notifications, setNotifications] = React.useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const notifRef = React.useRef<HTMLDivElement | null>(null);
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
+  React.useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    }
+    if (notifOpen) {
+      document.addEventListener("mousedown", onDocClick);
+    }
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [notifOpen]);
+
+  function markAllRead() {
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+  }
 
   return (
-    <div className="flex h-screen w-full max-w-full min-w-0 bg-background overflow-hidden">
-      {mobileSidebar && (
-        <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setMobileSidebar(false)} />
-      )}
-      <DashboardSidebar />
+    <DashboardSearchContext.Provider value={{ searchQuery, setSearchQuery }}>
+      <div className="flex h-screen w-full max-w-full min-w-0 bg-background overflow-hidden">
+        {mobileSidebar && (
+          <div
+            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs lg:hidden"
+            onClick={() => setMobileSidebar(false)}
+          />
+        )}
+        <DashboardSidebar mobileOpen={mobileSidebar} onCloseMobile={() => setMobileSidebar(false)} />
 
-      <div className={cn("flex-1 flex min-w-0 flex-col overflow-hidden relative z-10", mobileSidebar ? "translate-x-64" : "translate-x-0")}>
-        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 backdrop-blur sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-            <button
-              onClick={() => setMobileSidebar((p) => !p)}
-              className="lg:hidden p-2 text-muted-foreground hover:bg-accent rounded-md"
-              aria-label="Open sidebar"
-            >
-              <Phone className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-2">
-              <LogoBadge size={30} className="hidden sm:block" />
-              <BrandName className="hidden sm:block" />
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <div className="hidden min-w-0 flex-1 items-center justify-end sm:flex">
-              <div className="relative w-full max-w-56 min-w-0">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search leads, clients..."
-                  className="w-full min-w-0 pl-9 pr-3 py-1.5 text-sm rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
-                />
+        <div className="flex-1 flex min-w-0 flex-col overflow-hidden relative z-10 lg:pl-64">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 min-w-0 items-center justify-between gap-2 border-b border-border bg-background/85 px-3 backdrop-blur-md sm:px-6">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebar((p) => !p)}
+                className="lg:hidden p-2 text-muted-foreground hover:bg-accent/15 hover:text-foreground rounded-lg transition-colors"
+                aria-label="Open sidebar"
+              >
+                <Phone className="h-5 w-5" />
+              </button>
+              <div className="flex items-center gap-2 lg:hidden">
+                <LogoBadge size={28} />
+                <BrandName className="hidden sm:block" />
               </div>
             </div>
-            <ThemeToggle />
-            <button className="p-2 text-muted-foreground hover:bg-accent rounded-lg" aria-label="Notifications">
-              <Bell className="h-5 w-5" />
-            </button>
-            <Link href="/dashboard/profile" className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-input bg-card hover:bg-accent text-sm font-medium text-foreground">
-              <span className="hidden sm:block">Profile</span>
-            </Link>
-          </div>
-        </header>
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+              <div className="hidden min-w-0 flex-1 items-center justify-end sm:flex">
+                <div className="relative w-48 md:w-64 min-w-0">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search leads, clients..."
+                    aria-label="Search leads and clients"
+                    className="w-full min-w-0 pl-9 pr-3 py-1.5 text-sm rounded-xl border border-input bg-card/80 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                  />
+                </div>
+              </div>
+              <ThemeToggle />
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((p) => !p)}
+                  className="relative p-2 text-muted-foreground hover:bg-accent/15 hover:text-foreground rounded-xl transition-colors"
+                  aria-label="Notifications"
+                  aria-expanded={notifOpen}
+                >
+                  <Bell className="h-5 w-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-background" />
+                  )}
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl p-3 z-50 animate-toast-in">
+                    <div className="flex items-center justify-between px-1 pb-2 border-b border-border">
+                      <span className="text-sm font-extrabold text-foreground">
+                        Notifications {unreadCount > 0 && `(${unreadCount})`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={markAllRead}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#0D9488] dark:text-sky-300 hover:underline"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" /> Mark all as read
+                      </button>
+                    </div>
+                    <div className="mt-2 space-y-1.5 max-h-72 overflow-y-auto">
+                      {notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          onClick={() =>
+                            setNotifications((prev) =>
+                              prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item)),
+                            )
+                          }
+                          className={cn(
+                            "flex items-start gap-2.5 rounded-xl p-2.5 text-left transition-colors cursor-pointer",
+                            n.unread ? "bg-sky-500/10 hover:bg-sky-500/15" : "hover:bg-muted/60",
+                          )}
+                        >
+                          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            {n.type === "call" ? <PhoneIncoming className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-foreground truncate">{n.title}</p>
+                            <p className="text-[11px] text-muted-foreground line-clamp-2">{n.detail}</p>
+                            <p className="mt-0.5 text-[10px] font-semibold text-muted-foreground">{n.time}</p>
+                          </div>
+                          {n.unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sky-500" />}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <Link
+                href="/dashboard/profile"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-input bg-card hover:bg-accent/15 text-sm font-semibold text-foreground transition-colors"
+              >
+                <User className="h-4 w-4 text-primary" />
+                <span className="hidden sm:block">Profile</span>
+              </Link>
+            </div>
+          </header>
 
-        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
-          {children}
-        </main>
-      </div>
+          <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
+            {children}
+          </main>
+        </div>
 
       {/* Bottom mobile nav */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur-md">
         <div className="flex justify-around px-2 py-2">
           {[
             { href: "/dashboard", label: "Home", icon: HomeIcon, active: pathname === "/dashboard" },
@@ -89,6 +226,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
       </nav>
     </div>
+    </DashboardSearchContext.Provider>
   );
 }
 
