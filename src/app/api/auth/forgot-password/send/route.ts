@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createOtpForIdentifier } from "@/lib/otp";
+import { sendEmail } from "@/lib/mailer";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const identifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
+
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier);
+    const isPhone = /^[+]?[\d\s-]{10,15}$/.test(identifier);
+
+    if (!isEmail && !isPhone) {
+      return NextResponse.json(
+        { error: "Enter a valid work email or mobile number." },
+        { status: 400 },
+      );
+    }
+
+    const { code, identifier: normalized } = await createOtpForIdentifier(
+      identifier,
+      "PASSWORD_RESET",
+    );
+
+    let delivery: "email" | "preview" = "preview";
+    if (isEmail) {
+      const mailResult = await sendEmail({
+        to: normalized,
+        subject: "Saarthi Calling Password Reset OTP",
+        text: `Your password reset code is ${code}. It expires in 10 minutes.`,
+        html: `<p>Your Saarthi Calling password reset code is <strong>${code}</strong>.</p><p>This code expires in 10 minutes.</p>`,
+      });
+      if (mailResult.sent) {
+        delivery = "email";
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      delivery,
+      ...(process.env.NODE_ENV !== "production" && delivery !== "email" ? { devOtp: code } : {}),
+    });
+  } catch (err) {
+    console.error("Forgot password send error:", err);
+    return NextResponse.json({ error: "Failed to send reset code." }, { status: 500 });
+  }
+}
