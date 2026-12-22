@@ -27,11 +27,14 @@ export async function POST(req: NextRequest) {
         text: `Your 6-digit login OTP is ${code}. It expires in 10 minutes.`,
         html: `<p>Your 6-digit Saarthi Calling login OTP is <strong>${code}</strong>.</p><p>This code expires in 10 minutes.</p>`,
       });
-      if (mailResult.sent) {
-        delivery = "email";
-      } else {
+      if (!mailResult.sent) {
         console.error("OTP email send failed:", mailResult.error);
+        return NextResponse.json(
+          { error: `Failed to send OTP email: ${mailResult.error || "SMTP error"}` },
+          { status: 502 },
+        );
       }
+      delivery = "email";
     }
 
     return NextResponse.json({

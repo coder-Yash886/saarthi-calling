@@ -327,6 +327,12 @@ export default function LoginPage() {
                         type="text"
                         value={otpEmail}
                         onChange={(e) => setOtpEmail(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void sendOtp();
+                          }
+                        }}
                         autoComplete="off"
                         placeholder="support@karyasaarthi.com or +91 98765 43210"
                         className={inputCls}

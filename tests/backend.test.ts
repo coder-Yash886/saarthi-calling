@@ -285,12 +285,13 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
   });
 
   it("POST /api/auth/otp/send & verify work end-to-end", async () => {
-    mockOtpUpdateMany.mockResolvedValueOnce({ count: 0 });
-    mockOtpCreate.mockResolvedValueOnce({ id: "otp_1" });
+    mockOtpUpdateMany.mockResolvedValue({ count: 0 });
+    mockOtpCreate.mockResolvedValue({ id: "otp_1" });
 
+    // Phone OTP uses preview mode and returns devOtp
     const sendReq = new NextRequest("http://localhost:3000/api/auth/otp/send", {
       method: "POST",
-      body: JSON.stringify({ identifier: "otpuser@example.com" }),
+      body: JSON.stringify({ identifier: "+919876543210" }),
     });
     const sendRes = await otpSendPOST(sendReq);
     expect(sendRes.status).toBe(200);
@@ -299,7 +300,7 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
 
     mockOtpFindFirst.mockResolvedValueOnce({
       id: "otp_1",
-      identifier: "otpuser@example.com",
+      identifier: "+919876543210",
       codeHash: hashOtp(sendData.devOtp),
       expiresAt: new Date(Date.now() + 60_000),
       attempts: 0,
@@ -308,15 +309,15 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
     mockUserFindFirst.mockResolvedValueOnce(null);
     mockUserCreate.mockResolvedValueOnce({
       id: "usr_otp",
-      name: "otpuser",
-      email: "otpuser@example.com",
+      name: "User 3210",
+      email: "919876543210@phone.saarthi.local",
       role: "Telecaller",
-      avatar: "OT",
+      avatar: "U3",
     });
 
     const verifyReq = new NextRequest("http://localhost:3000/api/auth/otp/verify", {
       method: "POST",
-      body: JSON.stringify({ identifier: "otpuser@example.com", otp: sendData.devOtp }),
+      body: JSON.stringify({ identifier: "+919876543210", otp: sendData.devOtp }),
     });
     const verifyRes = await otpVerifyPOST(verifyReq);
     expect(verifyRes.status).toBe(200);
