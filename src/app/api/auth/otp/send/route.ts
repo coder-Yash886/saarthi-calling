@@ -29,6 +29,8 @@ export async function POST(req: NextRequest) {
       });
       if (mailResult.sent) {
         delivery = "email";
+      } else {
+        console.error("OTP email send failed:", mailResult.error);
       }
     }
 

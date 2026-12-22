@@ -32,12 +32,18 @@ export async function POST(req: NextRequest) {
       });
       if (mailResult.sent) {
         delivery = "email";
+      } else {
+        console.error("Password reset email send failed:", mailResult.error);
       }
     }
 
     return NextResponse.json({
       ok: true,
       delivery,
+      message:
+        delivery === "email"
+          ? "6-digit verification code sent to your email."
+          : "6-digit verification code generated (SMS/dev preview mode).",
       ...(process.env.NODE_ENV !== "production" && delivery !== "email" ? { devOtp: code } : {}),
     });
   } catch (err) {

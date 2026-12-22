@@ -383,10 +383,7 @@ export default function LoginPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setOtpTimer(30);
-                          setOtpDigits(["", "", "", "", "", ""]);
-                          setOtpError("");
-                          otpRefs.current[0]?.focus();
+                          void sendOtp();
                         }}
                         className="font-bold text-[#0D9488] dark:text-sky-300 hover:underline"
                       >
