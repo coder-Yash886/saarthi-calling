@@ -400,17 +400,18 @@ export default function LoginPage() {
                     ) : (
                       <button
                         type="button"
+                        disabled={loading}
                         onClick={() => {
                           void sendOtp();
                         }}
-                        className="font-bold text-[#0D9488] dark:text-sky-300 hover:underline"
+                        className="font-bold text-[#0D9488] dark:text-sky-300 hover:underline disabled:opacity-50"
                       >
                         Resend OTP
                       </button>
                     )}
                   </div>
-                  <Button type="button" onClick={verifyOtp} className="w-full py-3 font-extrabold tracking-wide">
-                    Verify &amp; Sign In <ArrowRight className="ml-2 h-4 w-4" />
+                  <Button type="button" disabled={loading} onClick={verifyOtp} className="w-full py-3 font-extrabold tracking-wide">
+                    {loading ? "Verifying..." : "Verify & Sign In"} <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                 </div>
               )}

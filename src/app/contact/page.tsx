@@ -8,6 +8,8 @@ import { KARYA_SAARTHI_URL } from "@/lib/site";
 
 export default function Contact() {
   const [submitted, setSubmitted] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState("");
   const [form, setForm] = React.useState({ name: "", email: "", message: "" });
 
   const inputCls =
@@ -31,17 +33,24 @@ export default function Contact() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              setError("");
+              setSubmitting(true);
               try {
                 const res = await fetch("/api/contact", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify(form),
                 });
-                if (res.ok) {
-                  setSubmitted(true);
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setError(data.error || "Unable to send your message. Please try again.");
+                  return;
                 }
+                setSubmitted(true);
               } catch {
-                // ignore network error
+                setError("Network error while sending your message. Please try again.");
+              } finally {
+                setSubmitting(false);
               }
             }}
             className="w-full max-w-xl min-w-0 rounded-3xl border border-slate-200 dark:border-[#2B4C73] bg-card/95 p-4 shadow-[0_20px_50px_-12px_rgba(15,44,89,0.18)] backdrop-blur-xl sm:p-8 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.55)]"
@@ -50,6 +59,12 @@ export default function Contact() {
               <h2 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">Send us a message</h2>
               <p className="mt-1.5 text-sm text-muted-foreground">Fill in the details below and we&apos;ll reply as soon as we can.</p>
             </div>
+
+            {error && (
+              <p role="alert" className="mb-5 rounded-xl border border-red-300 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 dark:border-red-400/40 dark:bg-red-500/10 dark:text-red-300">
+                {error}
+              </p>
+            )}
 
             <div className="space-y-4 sm:space-y-5">
               <div>
@@ -93,11 +108,13 @@ export default function Contact() {
                   className={`${inputCls} min-h-[120px] resize-y py-3`}
                 />
               </div>
-              <Button type="submit" className="h-12 w-full text-base">
+              <Button type="submit" disabled={submitting || submitted} className="h-12 w-full text-base">
                 {submitted ? (
                   <>
                     <CheckCircle2 className="mr-2 h-4 w-4" /> Message Sent
                   </>
+                ) : submitting ? (
+                  "Sending..."
                 ) : (
                   <>
                     Send Message <Send className="ml-2 h-4 w-4" />
