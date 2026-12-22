@@ -1,38 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Saarthi Calling
 
-## Getting Started
+Telecalling CRM built with Next.js 16 (App Router, Cache Components), Prisma, PostgreSQL, and NextAuth-free custom auth (password, email OTP, Google OAuth).
 
-First, run the development server:
+## Features
+
+- Password signup/login with bcrypt hashing and HTTP-only JWT sessions
+- Email OTP login (6-digit codes, SHA-256 hashed in DB, 10-minute expiry, 5-attempt limit)
+- Forgot-password flow with email OTP verification and password reset
+- Google OAuth 2.0 (redirect + One Tap ID token) with CSRF state cookie
+- Protected dashboard (`/dashboard/*`) via `src/proxy.ts`
+- CRM APIs and dashboard views for leads, follow-ups, calls, pipeline, team analytics, and profile
+- Contact inquiry endpoint with email notification
+- Vitest route/unit test suite
+
+## Setup
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Create `.env` from `.env.example` and fill in real values:
+
+```bash
+cp .env.example .env
+```
+
+Required variables:
+
+- `DATABASE_URL`, `DIRECT_URL` — PostgreSQL connection strings (the app uses the `saarthi_calling` schema)
+- `JWT_ACCESS_SECRET` — required; there is no hardcoded fallback
+- `NEXT_PUBLIC_APP_URL` — app base URL, e.g. `http://localhost:3000` locally or your production URL
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — for Google sign-in (add `<base>/api/auth/google/callback` as an authorized redirect URI in Google Cloud Console)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_NAME` — required for email OTP delivery
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_USER_PASSWORD` — required for seeding accounts
+
+3. Apply Prisma migrations and seed demo data:
+
+```bash
+npx prisma migrate deploy
+npm run prisma:seed
+```
+
+4. Run the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Verification
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+npm run lint
+npm run build
+```
 
-## Learn More
+- `GET /api/health` reports database connectivity plus `googleOAuthConfigured`, `emailOtpConfigured`, and `jwtConfigured`.
+- OTP emails are sent through the configured SMTP server. In production (`NODE_ENV=production`), phone OTP requests are rejected with a clear error because no SMS gateway is integrated; use email OTP instead.
+- In local development only, phone OTP requests return a `devOtp` preview code (never returned in production).
 
-To learn more about Next.js, take a look at the following resources:
+## Production notes (Vercel)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-<!-- initialization comment for PR -->
+- Set all environment variables from `.env.example` in the Vercel project (use the production URL for `NEXT_PUBLIC_APP_URL` and add the production callback URI to Google Cloud Console).
+- Make sure the Vercel production branch contains the backend/API routes (`src/app/api/**`). If the deployed site returns 404 for `/api/health`, the deployed branch is missing the backend commits.
+- Database migrations must be applied to the production database before first use.
+- Email OTP delivery requires valid SMTP credentials in the Vercel environment.

@@ -3,32 +3,30 @@
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, CheckCircle2, KeyRound, X } from "lucide-react";
+import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, CheckCircle2, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { KARYA_SAARTHI_URL } from "@/lib/site";
+import { KARYA_SAARTHI_URL, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/site";
 
 export default function LoginPage() {
   const router = useRouter();
   const [loginMethod, setLoginMethod] = React.useState<"password" | "otp">("password");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [remember, setRemember] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [loading, setLoading] = React.useState(false);
 
   // Inline OTP Login tab state
   const [otpStep, setOtpStep] = React.useState<"email" | "verify">("email");
   const [otpEmail, setOtpEmail] = React.useState("");
   const [otpDigits, setOtpDigits] = React.useState<string[]>(["", "", "", "", "", ""]);
   const [otpError, setOtpError] = React.useState("");
+  const [otpNotice, setOtpNotice] = React.useState("");
   const [otpTimer, setOtpTimer] = React.useState(30);
   const otpRefs = React.useRef<Array<HTMLInputElement | null>>([]);
   const emailInputRef = React.useRef<HTMLInputElement | null>(null);
   const otpInputRef = React.useRef<HTMLInputElement | null>(null);
-
-  // Gmail mock sign-in modal state
-  const [gmailOpen, setGmailOpen] = React.useState(false);
-  const [gmailAddress, setGmailAddress] = React.useState("");
-  const [gmailError, setGmailError] = React.useState("");
 
   React.useEffect(() => {
     if (loginMethod !== "otp" || otpStep !== "verify" || otpTimer <= 0) return;
@@ -56,7 +54,7 @@ export default function LoginPage() {
     }
   }
 
-  function sendOtp() {
+  async function sendOtp() {
     const val = otpEmail.trim();
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
     const isPhone = /^[+]?[\d\s-]{10,15}$/.test(val);
@@ -65,10 +63,33 @@ export default function LoginPage() {
       return;
     }
     setOtpError("");
-    setOtpStep("verify");
-    setOtpTimer(30);
-    setOtpDigits(["", "", "", "", "", ""]);
-    setTimeout(() => otpRefs.current[0]?.focus(), 60);
+    setOtpNotice("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: val }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOtpError(data.error || "Failed to send OTP.");
+        return;
+      }
+      if (data.devOtp) {
+        setOtpNotice(`Preview OTP: ${data.devOtp}`);
+      } else {
+        setOtpNotice(data.message || "6-digit OTP sent.");
+      }
+      setOtpStep("verify");
+      setOtpTimer(30);
+      setOtpDigits(["", "", "", "", "", ""]);
+      setTimeout(() => otpRefs.current[0]?.focus(), 60);
+    } catch {
+      setOtpError("Network error while sending OTP.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   function handleOtpChange(index: number, value: string) {
@@ -87,26 +108,40 @@ export default function LoginPage() {
     }
   }
 
-  function verifyOtp() {
-    if (otpDigits.join("").length !== 6) {
+  async function verifyOtp() {
+    const code = otpDigits.join("");
+    if (code.length !== 6) {
       setOtpError("Please enter the complete 6-digit OTP code.");
       return;
     }
     setOtpError("");
-    router.push("/dashboard");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: otpEmail.trim(), otp: code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setOtpError(data.error || "Invalid OTP code.");
+        return;
+      }
+      router.push(nextPath);
+      router.refresh();
+    } catch {
+      setOtpError("Network error while verifying OTP.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  function handleGmailContinue(e: React.FormEvent) {
-    e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmailAddress.trim())) {
-      setGmailError("Please enter a valid Gmail address.");
-      return;
-    }
-    setGmailError("");
-    setGmailOpen(false);
-    router.push("/dashboard");
+  function handleGoogleSignIn() {
+    // Full-page navigation is required to hit the OAuth redirect endpoint.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/api/auth/google");
   }
-  // Read ?mode=demo / ?reset=success from the URL client-side via an
+  // Read ?mode=demo / ?reset=success / ?error= / ?next= from the URL client-side via an
   // external store (useSearchParams would need a Suspense boundary with
   // cacheComponents on, and setState-in-effect trips the lint rule).
   const search = React.useSyncExternalStore(
@@ -116,8 +151,14 @@ export default function LoginPage() {
   );
   const params = new URLSearchParams(search);
   const resetDone = params.get("reset") === "success";
+  const oauthError = params.get("error");
+  const rawNext = params.get("next") || "";
+  const nextPath =
+    rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/login")
+      ? rawNext
+      : "/dashboard";
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid work email.");
@@ -127,7 +168,26 @@ export default function LoginPage() {
       setError("Please enter your password.");
       return;
     }
-    router.push("/dashboard");
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password, remember }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Invalid email or password.");
+        return;
+      }
+      router.push(nextPath);
+      router.refresh();
+    } catch {
+      setError("Network error while signing in.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   const inputCls =
@@ -183,6 +243,12 @@ export default function LoginPage() {
             </button>
           </div>
 
+          {oauthError && (
+            <p role="alert" className="mb-4 rounded-lg border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-3 py-2.5 text-sm font-semibold text-red-700 dark:text-red-300">
+              Google sign-in failed ({oauthError}). Please try again.
+            </p>
+          )}
+
           {resetDone && (
             <p role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-300 dark:border-emerald-400/40 bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2.5 text-sm font-semibold text-emerald-800 dark:text-emerald-200 animate-toast-in">
               <CheckCircle2 className="h-4 w-4 shrink-0" /> Password reset successful — sign in with your new password.
@@ -223,7 +289,7 @@ export default function LoginPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
+                      autoComplete="current-password"
                       placeholder="••••••••"
                       className={`${inputCls} pr-11`}
                     />
@@ -234,15 +300,20 @@ export default function LoginPage() {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                   <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                    <input type="checkbox" className="rounded border-input" />
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                      className="rounded border-input"
+                    />
                     Remember me
                   </label>
                   <Link href="/forgot-password" className="text-sm font-bold text-[#0D9488] dark:text-sky-300 hover:underline whitespace-nowrap">
                     Forgot password?
                   </Link>
                 </div>
-                <Button type="submit" className="w-full py-3 font-extrabold tracking-wide">
-                  Sign in <ArrowRight className="ml-2 h-4 w-4" />
+                <Button type="submit" disabled={loading} className="w-full py-3 font-extrabold tracking-wide">
+                  {loading ? "Signing in..." : "Sign in"} <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </form>
             </>
@@ -268,14 +339,20 @@ export default function LoginPage() {
                         type="text"
                         value={otpEmail}
                         onChange={(e) => setOtpEmail(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void sendOtp();
+                          }
+                        }}
                         autoComplete="off"
-                        placeholder="support@karyasaarthi.com or +91 98765 43210"
+                        placeholder={`${SUPPORT_EMAIL} or ${SUPPORT_PHONE}`}
                         className={inputCls}
                       />
                     </div>
                   </div>
-                  <Button type="button" onClick={sendOtp} className="w-full py-3 font-extrabold tracking-wide">
-                    Send OTP <ArrowRight className="ml-2 h-4 w-4" />
+                  <Button type="button" disabled={loading} onClick={sendOtp} className="w-full py-3 font-extrabold tracking-wide">
+                    {loading ? "Sending..." : "Send OTP"} <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                 </div>
               ) : (
@@ -283,6 +360,11 @@ export default function LoginPage() {
                   <p className="text-xs text-muted-foreground">
                     Enter the 6-digit code sent to <span className="font-bold text-foreground">{otpEmail}</span>
                   </p>
+                  {otpNotice && (
+                    <p className="rounded-lg border border-emerald-300 dark:border-emerald-400/40 bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                      {otpNotice}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between gap-1.5 sm:gap-2">
                     {otpDigits.map((digit, idx) => (
                       <input
@@ -319,10 +401,7 @@ export default function LoginPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setOtpTimer(30);
-                          setOtpDigits(["", "", "", "", "", ""]);
-                          setOtpError("");
-                          otpRefs.current[0]?.focus();
+                          void sendOtp();
                         }}
                         className="font-bold text-[#0D9488] dark:text-sky-300 hover:underline"
                       >
@@ -349,10 +428,7 @@ export default function LoginPage() {
                 type="button"
                 variant="outline"
                 className="w-full min-w-0 py-2.5 font-bold transition-all hover:bg-slate-100 hover:border-slate-400 dark:hover:bg-sky-500/15 dark:hover:border-sky-400"
-                onClick={() => {
-                  setGmailError("");
-                  setGmailOpen(true);
-                }}
+                onClick={handleGoogleSignIn}
               >
                 <GoogleIcon className="mr-2.5 h-4 w-4" /> Continue with Google
               </Button>
@@ -377,76 +453,6 @@ export default function LoginPage() {
           </Link>
         </p>
       </div>
-
-      {/* Gmail Mock Sign-In Modal */}
-      {gmailOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="gmail-modal-title"
-        >
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl animate-toast-in">
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
-                  <GoogleIcon className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 id="gmail-modal-title" className="text-lg font-extrabold text-foreground">
-                    Continue with Google
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    Sign in with your Google Workspace or Gmail account
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setGmailOpen(false)}
-                aria-label="Close Gmail modal"
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {gmailError && (
-              <p role="alert" className="mb-4 rounded-lg border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300">
-                {gmailError}
-              </p>
-            )}
-
-            <form onSubmit={handleGmailContinue} className="space-y-4" autoComplete="off">
-              <div className="space-y-1.5">
-                <label htmlFor="gmail-input" className="text-sm font-bold text-foreground">
-                  Gmail Address
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <input
-                    id="gmail-input"
-                    type="email"
-                    value={gmailAddress}
-                    onChange={(e) => setGmailAddress(e.target.value)}
-                    autoComplete="off"
-                    placeholder="you@gmail.com"
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <Button type="button" variant="outline" onClick={() => setGmailOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  Continue <ArrowRight className="ml-1.5 h-4 w-4" />
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

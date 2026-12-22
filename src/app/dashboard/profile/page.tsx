@@ -2,26 +2,79 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail, Phone, MapPin, Shield, Bell, CheckCircle2, Save, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Mail, Phone, MapPin, Shield, Bell, CheckCircle2, Save, Sparkles, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export default function DashboardProfilePage() {
-  const [name, setName] = React.useState("Demo User");
-  const [role, setRole] = React.useState("Senior Sales Telecaller");
-  const [email, setEmail] = React.useState("support@karyasaarthi.com");
-  const [phone, setPhone] = React.useState("+91 98765 43210");
-  const [city, setCity] = React.useState("Bengaluru");
+  const router = useRouter();
+  const [name, setName] = React.useState("");
+  const [role, setRole] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [phone, setPhone] = React.useState("");
+  const [city, setCity] = React.useState("");
 
   const [callAlerts, setCallAlerts] = React.useState(true);
   const [followupReminders, setFollowupReminders] = React.useState(true);
   const [dailySummary, setDailySummary] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
+  const [saveError, setSaveError] = React.useState("");
 
-  function handleSave(e: React.FormEvent) {
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.user) return;
+        const u = data.user;
+        if (u.name) setName(u.name);
+        if (u.role) setRole(u.role);
+        if (u.email) setEmail(u.email);
+        if (u.phone) setPhone(u.phone);
+        if (u.city) setCity(u.city);
+        if (typeof u.callAlerts === "boolean") setCallAlerts(u.callAlerts);
+        if (typeof u.followupReminders === "boolean") setFollowupReminders(u.followupReminders);
+        if (typeof u.dailySummary === "boolean") setDailySummary(u.dailySummary);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    setSaveError("");
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          phone,
+          city,
+          callAlerts,
+          followupReminders,
+          dailySummary,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 3000);
+      } else {
+        setSaveError(data.error || "Failed to save profile.");
+      }
+    } catch {
+      setSaveError("Network error while saving profile.");
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
   }
 
   const initials = name
@@ -29,7 +82,7 @@ export default function DashboardProfilePage() {
     .filter(Boolean)
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
-    .join("") || "DU";
+    .join("") || "SC";
 
   const inputCls =
     "w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent";
@@ -48,6 +101,9 @@ export default function DashboardProfilePage() {
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-muted-foreground">Appearance</span>
           <ThemeToggle />
+          <Button type="button" variant="outline" size="sm" onClick={handleLogout}>
+            <LogOut className="mr-1.5 h-3.5 w-3.5" /> Sign Out
+          </Button>
         </div>
       </div>
 
@@ -85,7 +141,15 @@ export default function DashboardProfilePage() {
           role="status"
           className="flex items-center gap-2 rounded-2xl border border-emerald-300 dark:border-emerald-400/40 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-800 dark:text-emerald-200 animate-toast-in"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" /> Profile preferences updated (mock preview).
+          <CheckCircle2 className="h-4 w-4 shrink-0" /> Profile preferences saved.
+        </div>
+      )}
+      {saveError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm font-bold text-red-700 dark:text-red-300"
+        >
+          {saveError}
         </div>
       )}
 
@@ -111,13 +175,13 @@ export default function DashboardProfilePage() {
               <label htmlFor="prof-role" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Role
               </label>
-              <input id="prof-role" value={role} onChange={(e) => setRole(e.target.value)} className={inputCls} />
+              <input id="prof-role" value={role} readOnly className={`${inputCls} opacity-70 cursor-not-allowed`} />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="prof-email" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Work Email
               </label>
-              <input id="prof-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+              <input id="prof-email" type="email" value={email} readOnly className={`${inputCls} opacity-70 cursor-not-allowed`} />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="prof-phone" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

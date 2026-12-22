@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, User, ArrowRight, ArrowLeft, Eye, EyeOff, X } from "lucide-react";
+import { Mail, Lock, User, ArrowRight, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KARYA_SAARTHI_URL } from "@/lib/site";
 
@@ -14,10 +14,7 @@ export default function SignUpPage() {
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState("");
-
-  const [googleOpen, setGoogleOpen] = React.useState(false);
-  const [googleEmail, setGoogleEmail] = React.useState("");
-  const [googleError, setGoogleError] = React.useState("");
+  const [loading, setLoading] = React.useState(false);
 
   function handleBack() {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -27,7 +24,7 @@ export default function SignUpPage() {
     }
   }
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (fullName.trim().length < 2) {
       setError("Please enter your full name.");
@@ -37,23 +34,36 @@ export default function SignUpPage() {
       setError("Please enter a valid email ID.");
       return;
     }
-    if (password.length < 6) {
-      setError("Please create a password (at least 6 characters).");
+    if (password.length < 8) {
+      setError("Please create a password (at least 8 characters).");
       return;
     }
     setError("");
-    router.push("/dashboard");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: fullName.trim(), email: email.trim(), password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to create account.");
+        return;
+      }
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Network error while creating account.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  function handleGoogleContinue(e: React.FormEvent) {
-    e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(googleEmail.trim())) {
-      setGoogleError("Please enter a valid Google / Gmail address.");
-      return;
-    }
-    setGoogleError("");
-    setGoogleOpen(false);
-    router.push("/dashboard");
+  function handleGoogleSignUp() {
+    // Full-page navigation is required to hit the OAuth redirect endpoint.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/api/auth/google");
   }
 
   const inputCls =
@@ -145,8 +155,8 @@ export default function SignUpPage() {
               </div>
             </div>
 
-            <Button type="submit" className="w-full py-3 font-extrabold tracking-wide">
-              Create Account <ArrowRight className="ml-2 h-4 w-4" />
+            <Button type="submit" disabled={loading} className="w-full py-3 font-extrabold tracking-wide">
+              {loading ? "Creating Account..." : "Create Account"} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </form>
 
@@ -161,10 +171,7 @@ export default function SignUpPage() {
                 type="button"
                 variant="outline"
                 className="w-full min-w-0 py-2.5 font-bold transition-all hover:bg-slate-100 hover:border-slate-400 dark:hover:bg-sky-500/15 dark:hover:border-sky-400"
-                onClick={() => {
-                  setGoogleError("");
-                  setGoogleOpen(true);
-                }}
+                onClick={handleGoogleSignUp}
               >
                 <GoogleIcon className="mr-2.5 h-4 w-4" /> Continue with Google
               </Button>
@@ -189,75 +196,6 @@ export default function SignUpPage() {
           </Link>
         </p>
       </div>
-
-      {googleOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="signup-google-title"
-        >
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl animate-toast-in">
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
-                  <GoogleIcon className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 id="signup-google-title" className="text-lg font-extrabold text-slate-900 dark:text-white">
-                    Continue with Google
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-300">
-                    Sign up with your Google Workspace or Gmail account
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setGoogleOpen(false)}
-                aria-label="Close Google modal"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {googleError && (
-              <p role="alert" className="mb-4 rounded-lg border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300">
-                {googleError}
-              </p>
-            )}
-
-            <form onSubmit={handleGoogleContinue} className="space-y-4" autoComplete="off">
-              <div className="space-y-1.5">
-                <label htmlFor="signup-google-email" className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  Gmail Address
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <input
-                    id="signup-google-email"
-                    type="email"
-                    value={googleEmail}
-                    onChange={(e) => setGoogleEmail(e.target.value)}
-                    autoComplete="off"
-                    placeholder="you@gmail.com"
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <Button type="button" variant="outline" onClick={() => setGoogleOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  Continue <ArrowRight className="ml-1.5 h-4 w-4" />
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

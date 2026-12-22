@@ -3,7 +3,7 @@
 import React from "react";
 import { Clock, Phone, MessageCircle, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FOLLOW_UPS, LEADS } from "@/data/seed";
+import type { FollowUpRecord, LeadRecord } from "@/types/crm";
 
 type Tab = "today" | "overdue" | "upcoming";
 
@@ -15,12 +15,69 @@ const tabs: { id: Tab; label: string; icon: React.ComponentType<React.SVGProps<S
 
 export default function FollowUps() {
   const [tab, setTab] = React.useState<Tab>("today");
+  const [followUps, setFollowUps] = React.useState<FollowUpRecord[]>([]);
+  const [leads, setLeads] = React.useState<LeadRecord[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
+  const [modalOpen, setModalOpen] = React.useState(false);
 
-  const filtered = FOLLOW_UPS.filter((fu) => {
+  const [reloadToken, setReloadToken] = React.useState(0);
+
+  React.useEffect(() => {
+    let active = true;
+    Promise.all([fetch("/api/followups"), fetch("/api/leads")])
+      .then(async ([followUpsRes, leadsRes]) => {
+        const [followUpsData, leadsData] = await Promise.all([
+          followUpsRes.json(),
+          leadsRes.json(),
+        ]);
+        if (!followUpsRes.ok) {
+          throw new Error(followUpsData.error || "Failed to load follow-ups.");
+        }
+        if (!active) return;
+        setFollowUps(followUpsData.followUps ?? []);
+        if (leadsRes.ok) setLeads(leadsData.leads ?? []);
+        setError("");
+      })
+      .catch(() => {
+        if (active) setError("Unable to load follow-ups.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadToken]);
+
+  const filtered = followUps.filter((fu) => {
+    if (fu.status === "done") return false;
     if (tab === "overdue") return fu.status === "overdue";
-    if (tab === "upcoming") return fu.status === "pending";
-    return fu.status === "pending";
+    const isToday = fu.dueAt.toLowerCase().includes("today");
+    if (tab === "today") return fu.status === "pending" && isToday;
+    return fu.status === "pending" && !isToday;
   });
+
+  async function toggleDone(fu: FollowUpRecord) {
+    try {
+      const res = await fetch("/api/followups", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: fu.id,
+          status: fu.status === "done" ? "pending" : "done",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to update follow-up.");
+        return;
+      }
+      setReloadToken((n) => n + 1);
+    } catch {
+      setError("Network error while updating follow-up.");
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -29,8 +86,14 @@ export default function FollowUps() {
           <h1 className="text-2xl font-bold text-foreground">Follow-Ups</h1>
           <p className="text-muted-foreground">Never miss a lead. Automated reminders with WhatsApp triggers.</p>
         </div>
-        <Button className="shadow-lg shadow-accent/25">Log Follow-Up</Button>
+        <Button className="shadow-lg shadow-accent/25" onClick={() => setModalOpen(true)}>Log Follow-Up</Button>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-700 dark:text-red-300">
+          {error}
+        </div>
+      )}
 
       <div className="flex gap-2 rounded-xl border border-border bg-background p-1">
         {tabs.map((t) => {
@@ -65,47 +128,166 @@ export default function FollowUps() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border/50">
-            {filtered.map((fu) => {
-              const lead = LEADS.find((l) => l.id === fu.leadId);
-              return (
-                <tr key={fu.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="font-medium text-foreground">{fu.leadName}</div>
-                    <div className="text-xs text-muted-foreground">{lead?.phone ?? fu.phone}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="flex items-center gap-1 text-xs">
-                      {fu.type === "whatsapp" ? <MessageCircle className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
-                      {fu.type === "visit" ? "Visit" : fu.type === "whatsapp" ? "WhatsApp" : "Call"}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-sm font-medium text-foreground">{fu.dueAt}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold ${
-                      fu.status === "overdue"
-                        ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
-                        : "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
-                    }`}>
-                      {fu.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <Button size="sm" variant="outline" className="w-full">
-                      Mark {fu.status === "done" ? "Pending" : "Done"}
-                    </Button>
-                  </td>
-                </tr>
-              );
-            })}
-            {filtered.length === 0 && (
+            {!loading && filtered.map((fu) => (
+              <tr key={fu.id} className="hover:bg-muted/30 transition-colors">
+                <td className="px-6 py-4">
+                  <div className="font-medium text-foreground">{fu.leadName}</div>
+                  <div className="text-xs text-muted-foreground">{fu.phone}</div>
+                </td>
+                <td className="px-6 py-4">
+                  <span className="flex items-center gap-1 text-xs">
+                    {fu.type === "whatsapp" ? <MessageCircle className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
+                    {fu.type === "visit" ? "Visit" : fu.type === "whatsapp" ? "WhatsApp" : "Call"}
+                  </span>
+                </td>
+                <td className="px-6 py-4 text-sm font-medium text-foreground">{fu.dueAt}</td>
+                <td className="px-6 py-4">
+                  <span className={`px-2 py-1 rounded text-[10px] font-bold ${
+                    fu.status === "overdue"
+                      ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
+                      : "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
+                  }`}>
+                    {fu.status}
+                  </span>
+                </td>
+                <td className="px-6 py-4 text-right">
+                  <Button size="sm" variant="outline" className="w-full" onClick={() => { void toggleDone(fu); }}>
+                    Mark {fu.status === "done" ? "Pending" : "Done"}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {!loading && filtered.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
                   No follow-ups {tab === "overdue" ? "overdue" : tab === "upcoming" ? "upcoming" : "for today"}.
                 </td>
               </tr>
             )}
+            {loading && (
+              <tr>
+                <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
+                  Loading follow-ups...
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
+      </div>
+
+      {modalOpen && (
+        <LogFollowUpModal
+          leads={leads}
+          onClose={() => setModalOpen(false)}
+          onCreated={() => {
+            setModalOpen(false);
+            setReloadToken((n) => n + 1);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function LogFollowUpModal({
+  leads,
+  onClose,
+  onCreated,
+}: {
+  leads: LeadRecord[];
+  onClose: () => void;
+  onCreated: () => void | Promise<void>;
+}) {
+  const [leadId, setLeadId] = React.useState(leads[0]?.id ?? "");
+  const [type, setType] = React.useState("call");
+  const [dueAt, setDueAt] = React.useState("Tomorrow 10:00 AM");
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!leadId) {
+      setError("Please select a lead.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch("/api/followups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId, type, dueAt: dueAt.trim() || "Tomorrow 10:00 AM" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to create follow-up.");
+        return;
+      }
+      await onCreated();
+    } catch {
+      setError("Network error while creating follow-up.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+        <h2 className="text-lg font-bold text-foreground mb-4">Log Follow-Up</h2>
+        {leads.length === 0 && (
+          <p className="mb-4 text-sm text-muted-foreground">Add a lead first before logging a follow-up.</p>
+        )}
+        {error && (
+          <p role="alert" className="mb-4 rounded-lg border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-700 dark:text-red-300">
+            {error}
+          </p>
+        )}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Lead</label>
+            <select
+              value={leadId}
+              onChange={(e) => setLeadId(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              {leads.length === 0 && <option value="">No leads available</option>}
+              {leads.map((lead) => (
+                <option key={lead.id} value={lead.id}>
+                  {lead.name} ({lead.phone})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="call">Call</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="visit">Visit</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Due</label>
+            <input
+              value={dueAt}
+              onChange={(e) => setDueAt(e.target.value)}
+              placeholder="e.g. Today 4:00 PM"
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={saving || leads.length === 0}>
+              {saving ? "Saving..." : "Save Follow-Up"}
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   );
