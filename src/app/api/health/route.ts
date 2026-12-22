@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getGoogleOAuthConfig } from "@/lib/google-auth";
+import { resolveDatabaseConfig } from "@/lib/database-url";
 
 export async function GET() {
   try {
@@ -19,8 +20,16 @@ export async function GET() {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Database connection failed";
+    const databaseConfig = resolveDatabaseConfig();
     return NextResponse.json(
-      { ok: false, database: "error", error: message },
+      {
+        ok: false,
+        database: "error",
+        error: message,
+        ...(databaseConfig.issues.length > 0
+          ? { databaseEnvIssues: databaseConfig.issues }
+          : {}),
+      },
       { status: 500 },
     );
   }
