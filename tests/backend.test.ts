@@ -18,7 +18,10 @@ const mockLeadCreate = vi.fn();
 const mockLeadUpdate = vi.fn();
 const mockCallLogCreate = vi.fn();
 const mockFollowUpFindMany = vi.fn();
+const mockFollowUpFindFirst = vi.fn();
 const mockFollowUpCreate = vi.fn();
+const mockFollowUpUpdate = vi.fn();
+const mockCallLogFindMany = vi.fn();
 const mockContactCreate = vi.fn();
 const mockQueryRaw = vi.fn();
 
@@ -46,11 +49,14 @@ vi.mock("@/lib/prisma", () => ({
       update: (...args: unknown[]) => mockLeadUpdate(...args),
     },
     callLog: {
+      findMany: (...args: unknown[]) => mockCallLogFindMany(...args),
       create: (...args: unknown[]) => mockCallLogCreate(...args),
     },
     followUp: {
       findMany: (...args: unknown[]) => mockFollowUpFindMany(...args),
+      findFirst: (...args: unknown[]) => mockFollowUpFindFirst(...args),
       create: (...args: unknown[]) => mockFollowUpCreate(...args),
+      update: (...args: unknown[]) => mockFollowUpUpdate(...args),
     },
     contactInquiry: {
       create: (...args: unknown[]) => mockContactCreate(...args),
@@ -82,6 +88,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { hashPassword, verifyPassword, signSessionToken, verifySessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { sendEmail } from "@/lib/mailer";
 import { generateGoogleAuthUrl, getGoogleOAuthConfig } from "@/lib/google-auth";
 import { generateNumericOtp, hashOtp } from "@/lib/otp";
 import { GET as healthGET } from "@/app/api/health/route";
@@ -91,9 +98,17 @@ import { GET as googleGET, POST as googlePOST, GOOGLE_STATE_COOKIE } from "@/app
 import { GET as googleCallbackGET } from "@/app/api/auth/google/callback/route";
 import { POST as otpSendPOST } from "@/app/api/auth/otp/send/route";
 import { POST as otpVerifyPOST } from "@/app/api/auth/otp/verify/route";
+import { GET as meGET } from "@/app/api/auth/me/route";
+import { POST as forgotSendPOST } from "@/app/api/auth/forgot-password/send/route";
+import { POST as forgotVerifyPOST } from "@/app/api/auth/forgot-password/verify/route";
+import { POST as forgotResetPOST } from "@/app/api/auth/forgot-password/reset/route";
 import { GET as leadsGET, POST as leadsPOST } from "@/app/api/leads/route";
-import { POST as callsPOST } from "@/app/api/calls/route";
+import { GET as callsGET, POST as callsPOST } from "@/app/api/calls/route";
+import { GET as followUpsGET, POST as followUpsPOST, PATCH as followUpsPATCH } from "@/app/api/followups/route";
+import { GET as teamGET } from "@/app/api/team/route";
 import { POST as contactPOST } from "@/app/api/contact/route";
+
+process.env.JWT_ACCESS_SECRET = "test_access_secret_for_vitest_only_32_chars";
 
 describe("Auth & Security Helpers", () => {
   it("hashes and verifies passwords with bcryptjs", async () => {
@@ -125,6 +140,24 @@ describe("Auth & Security Helpers", () => {
     expect(code).toMatch(/^\d{6}$/);
     expect(hashOtp(code)).toHaveLength(64);
   });
+
+  it("refuses to sign sessions without JWT_ACCESS_SECRET configured", async () => {
+    const original = process.env.JWT_ACCESS_SECRET;
+    delete process.env.JWT_ACCESS_SECRET;
+    try {
+      await expect(
+        signSessionToken({
+          sub: "user_1",
+          email: "agent@karyasaarthi.com",
+          name: "Agent One",
+          role: "Telecaller",
+        }),
+      ).rejects.toThrow("JWT_ACCESS_SECRET is not configured");
+      expect(await verifySessionToken("any-token")).toBeNull();
+    } finally {
+      process.env.JWT_ACCESS_SECRET = original;
+    }
+  });
 });
 
 describe("Google OAuth 2.0", () => {
@@ -145,6 +178,15 @@ describe("Google OAuth 2.0", () => {
     expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/api/auth/google/callback");
     expect(url.searchParams.get("state")).toBe("csrf-state-123");
     expect(url.searchParams.get("scope")).toContain("email");
+  });
+
+  it("derives the Google callback URL from the request origin on non-localhost deployments", () => {
+    const url = new URL(
+      generateGoogleAuthUrl("csrf-state-456", "https://saarthi-calling.vercel.app"),
+    );
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "https://saarthi-calling.vercel.app/api/auth/google/callback",
+    );
   });
 
   it("GET /api/auth/google redirects to Google with state cookie", async () => {
@@ -324,12 +366,126 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
     expect(verifyRes.cookies.get(SESSION_COOKIE_NAME)?.value).toBeTruthy();
   });
 
-  it("GET /api/leads & POST /api/leads & POST /api/calls work for authenticated user", async () => {
-    mockLeadFindMany.mockResolvedValueOnce([{ id: "lead_1", code: "L-1001", name: "Rajesh" }]);
-    const listRes = await leadsGET(new NextRequest("http://localhost:3000/api/leads"));
-    expect(listRes.status).toBe(200);
-    expect((await listRes.json()).leads).toHaveLength(1);
+  it("POST /api/auth/otp/send sends email OTP and revokes it when SMTP fails", async () => {
+    mockOtpUpdateMany.mockResolvedValue({ count: 0 });
+    mockOtpCreate.mockResolvedValue({ id: "otp_email" });
 
+    vi.mocked(sendEmail).mockResolvedValueOnce({ sent: true });
+    const emailReq = new NextRequest("http://localhost:3000/api/auth/otp/send", {
+      method: "POST",
+      body: JSON.stringify({ identifier: "agent@example.com" }),
+    });
+    const emailRes = await otpSendPOST(emailReq);
+    expect(emailRes.status).toBe(200);
+    const emailData = await emailRes.json();
+    expect(emailData.delivery).toBe("email");
+    expect(emailData.devOtp).toBeUndefined();
+    expect(vi.mocked(sendEmail)).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "agent@example.com" }),
+    );
+
+    mockOtpUpdateMany.mockClear();
+    vi.mocked(sendEmail).mockResolvedValueOnce({ sent: false, error: "SMTP down" });
+    const failReq = new NextRequest("http://localhost:3000/api/auth/otp/send", {
+      method: "POST",
+      body: JSON.stringify({ identifier: "agent@example.com" }),
+    });
+    const failRes = await otpSendPOST(failReq);
+    expect(failRes.status).toBe(502);
+    expect((await failRes.json()).error).toContain("SMTP down");
+    expect(mockOtpUpdateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects phone OTP in production instead of returning a fake success", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const req = new NextRequest("http://localhost:3000/api/auth/otp/send", {
+        method: "POST",
+        body: JSON.stringify({ identifier: "+919876543210" }),
+      });
+      const res = await otpSendPOST(req);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain("SMS OTP is not configured");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("POST /api/auth/forgot-password send, verify and reset flow works", async () => {
+    mockUserFindFirst.mockResolvedValueOnce({
+      id: "usr_1",
+      name: "Riya Sharma",
+      email: "riya@example.com",
+      phone: null,
+    });
+    mockOtpUpdateMany.mockResolvedValue({ count: 0 });
+    mockOtpCreate.mockResolvedValue({ id: "otp_reset" });
+    vi.mocked(sendEmail).mockResolvedValueOnce({ sent: true });
+
+    const sendRes = await forgotSendPOST(
+      new NextRequest("http://localhost:3000/api/auth/forgot-password/send", {
+        method: "POST",
+        body: JSON.stringify({ identifier: "riya@example.com" }),
+      }),
+    );
+    expect(sendRes.status).toBe(200);
+    expect((await sendRes.json()).delivery).toBe("email");
+
+    const sentCall = vi.mocked(sendEmail).mock.calls.at(-1);
+    const text = String(sentCall?.[0]?.text ?? "");
+    const code = text.match(/\b(\d{6})\b/)?.[1];
+    expect(code).toBeTruthy();
+
+    const otpRecord = {
+      id: "otp_reset",
+      identifier: "riya@example.com",
+      codeHash: hashOtp(code as string),
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+    };
+    mockOtpFindFirst.mockResolvedValueOnce(otpRecord);
+    const verifyRes = await forgotVerifyPOST(
+      new NextRequest("http://localhost:3000/api/auth/forgot-password/verify", {
+        method: "POST",
+        body: JSON.stringify({ identifier: "riya@example.com", otp: code }),
+      }),
+    );
+    expect(verifyRes.status).toBe(200);
+
+    mockUserFindFirst.mockResolvedValueOnce({
+      id: "usr_1",
+      name: "Riya Sharma",
+      email: "riya@example.com",
+    });
+    mockOtpFindFirst.mockResolvedValueOnce(otpRecord);
+    mockOtpUpdate.mockResolvedValueOnce({});
+    mockUserUpdate.mockResolvedValueOnce({});
+    const resetRes = await forgotResetPOST(
+      new NextRequest("http://localhost:3000/api/auth/forgot-password/reset", {
+        method: "POST",
+        body: JSON.stringify({
+          identifier: "riya@example.com",
+          otp: code,
+          newPassword: "NewPassword#2026",
+        }),
+      }),
+    );
+    expect(resetRes.status).toBe(200);
+    expect(mockUserUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "usr_1" } }),
+    );
+  });
+
+  it("GET protected routes reject unauthenticated requests", async () => {
+    const req = new NextRequest("http://localhost:3000/api/leads");
+    expect((await leadsGET(req)).status).toBe(401);
+    expect((await teamGET(req)).status).toBe(401);
+    expect((await callsGET(req)).status).toBe(401);
+    expect((await followUpsGET(req)).status).toBe(401);
+    expect((await meGET(req)).status).toBe(401);
+  });
+
+  it("GET /api/leads & POST /api/leads & POST /api/calls work for authenticated user", async () => {
     const token = await signSessionToken({
       sub: "usr_1",
       email: "riya@example.com",
@@ -343,13 +499,21 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
       email: "riya@example.com",
       role: "Telecaller",
     });
-    mockLeadCount.mockResolvedValueOnce(8);
-    mockLeadCreate.mockResolvedValueOnce({
-      id: "lead_new",
-      code: "L-1009",
-      name: "Ankit Patel",
-      phone: "+91 99999 88888",
-    });
+    const authHeaders = { headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` } };
+
+    mockLeadFindMany.mockResolvedValueOnce([{ id: "lead_1", code: "L-1001", name: "Rajesh" }]);
+    const listRes = await leadsGET(new NextRequest("http://localhost:3000/api/leads", authHeaders));
+    expect(listRes.status).toBe(200);
+    expect((await listRes.json()).leads).toHaveLength(1);
+
+    mockLeadCreate
+      .mockRejectedValueOnce({ code: "P2002" })
+      .mockResolvedValueOnce({
+        id: "lead_new",
+        code: "L-1009",
+        name: "Ankit Patel",
+        phone: "+91 99999 88888",
+      });
 
     const createRes = await leadsPOST(
       new NextRequest("http://localhost:3000/api/leads", {
@@ -358,6 +522,7 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
       }),
     );
     expect(createRes.status).toBe(201);
+    expect(mockLeadCreate).toHaveBeenCalledTimes(2);
 
     mockLeadFindFirst.mockResolvedValueOnce({ id: "lead_new", phone: "+91 99999 88888" });
     mockCallLogCreate.mockResolvedValueOnce({ id: "call_1", disposition: "interested" });
@@ -371,6 +536,58 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
       }),
     );
     expect(callRes.status).toBe(201);
+
+    mockCallLogFindMany.mockResolvedValueOnce([{ id: "call_1" }]);
+    const callsRes = await callsGET(new NextRequest("http://localhost:3000/api/calls", authHeaders));
+    expect(callsRes.status).toBe(200);
+    expect((await callsRes.json()).calls).toHaveLength(1);
+
+    mockUserFindMany.mockResolvedValueOnce([{ id: "usr_1", name: "Riya Sharma" }]);
+    const teamRes = await teamGET(new NextRequest("http://localhost:3000/api/team", authHeaders));
+    expect(teamRes.status).toBe(200);
+    expect((await teamRes.json()).members).toHaveLength(1);
+  });
+
+  it("follow-up GET, POST and PATCH work for authenticated user", async () => {
+    const token = await signSessionToken({
+      sub: "usr_1",
+      email: "riya@example.com",
+      name: "Riya Sharma",
+      role: "Telecaller",
+    });
+    mockCookieGet.mockReturnValue({ value: token });
+    mockUserFindUnique.mockResolvedValue({
+      id: "usr_1",
+      name: "Riya Sharma",
+      email: "riya@example.com",
+      role: "Telecaller",
+    });
+    const authHeaders = { headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` } };
+
+    mockFollowUpFindMany.mockResolvedValueOnce([{ id: "fu_1", leadName: "Rajesh" }]);
+    const listRes = await followUpsGET(new NextRequest("http://localhost:3000/api/followups", authHeaders));
+    expect(listRes.status).toBe(200);
+    expect((await listRes.json()).followUps).toHaveLength(1);
+
+    mockLeadFindFirst.mockResolvedValueOnce({ id: "lead_1", name: "Rajesh", phone: "+91 99999 88888" });
+    mockFollowUpCreate.mockResolvedValueOnce({ id: "fu_new", code: "FU-999", status: "pending" });
+    const createRes = await followUpsPOST(
+      new NextRequest("http://localhost:3000/api/followups", {
+        method: "POST",
+        body: JSON.stringify({ leadId: "lead_1", type: "call", dueAt: "Today 5:00 PM" }),
+      }),
+    );
+    expect(createRes.status).toBe(201);
+
+    mockFollowUpFindFirst.mockResolvedValueOnce({ id: "fu_new", code: "FU-999" });
+    mockFollowUpUpdate.mockResolvedValueOnce({ id: "fu_new", status: "done" });
+    const patchRes = await followUpsPATCH(
+      new NextRequest("http://localhost:3000/api/followups", {
+        method: "PATCH",
+        body: JSON.stringify({ id: "fu_new", status: "done" }),
+      }),
+    );
+    expect(patchRes.status).toBe(200);
   });
 
   it("POST /api/contact stores inquiry", async () => {

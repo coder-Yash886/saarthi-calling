@@ -8,19 +8,36 @@ export interface GoogleProfile {
   picture?: string;
 }
 
+function resolveBaseUrl(requestOrigin?: string): string {
+  const base = (requestOrigin || process.env.NEXT_PUBLIC_APP_URL || "").trim();
+  return base.replace(/\/+$/, "");
+}
+
+function resolveRedirectUri(base: string): string {
+  const derived = base ? `${base}/api/auth/google/callback` : "";
+  const configured = process.env.GOOGLE_REDIRECT_URI?.trim();
+  if (!configured) return derived;
+  if (!base) return configured;
+  try {
+    const configuredOrigin = new URL(configured).origin;
+    const baseOrigin = new URL(base).origin;
+    return configuredOrigin === baseOrigin ? configured : derived;
+  } catch {
+    return derived;
+  }
+}
+
 export function getGoogleOAuthConfig(requestOrigin?: string) {
   const clientId = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
-  const fallbackBase =
-    requestOrigin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI || `${fallbackBase.replace(/\/$/, "")}/api/auth/google/callback`;
+  const base = resolveBaseUrl(requestOrigin);
+  const redirectUri = resolveRedirectUri(base);
 
   return {
     clientId,
     clientSecret,
     redirectUri,
-    isConfigured: Boolean(clientId && clientSecret),
+    isConfigured: Boolean(clientId && clientSecret && redirectUri),
   };
 }
 
@@ -28,6 +45,9 @@ export function createGoogleOAuthClient(requestOrigin?: string): OAuth2Client {
   const { clientId, clientSecret, redirectUri } = getGoogleOAuthConfig(requestOrigin);
   if (!clientId || !clientSecret) {
     throw new Error("Google OAuth credentials are not configured in environment variables.");
+  }
+  if (!redirectUri) {
+    throw new Error("Google OAuth redirect URI could not be resolved. Set NEXT_PUBLIC_APP_URL.");
   }
   return new OAuth2Client(clientId, clientSecret, redirectUri);
 }

@@ -6,8 +6,13 @@ const prisma = new PrismaClient();
 
 async function main() {
   const adminEmail = (process.env.ADMIN_EMAIL || "admin@karyasaarthi.com").toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || "KS@Admin#2026!";
+  const adminPassword = process.env.ADMIN_PASSWORD;
   const adminName = process.env.ADMIN_NAME || "Super Admin";
+  const emailDomain = (process.env.SEED_EMAIL_DOMAIN || "karyasaarthi.com").toLowerCase();
+  if (!adminPassword) {
+    throw new Error("ADMIN_PASSWORD is required to seed the admin account.");
+  }
+  const demoPassword = process.env.DEMO_USER_PASSWORD || adminPassword;
   const adminHash = await bcrypt.hash(adminPassword, 10);
 
   await prisma.user.upsert({
@@ -15,6 +20,7 @@ async function main() {
     update: {
       name: adminName,
       role: "Admin",
+      passwordHash: adminHash,
       emailVerified: true,
     },
     create: {
@@ -30,16 +36,17 @@ async function main() {
     },
   });
 
-  const demoPasswordHash = await bcrypt.hash("Demo@1234", 10);
+  const demoPasswordHash = await bcrypt.hash(demoPassword, 10);
   const userByName = new Map<string, string>();
 
   for (const member of TEAM) {
-    const email = `${member.name.toLowerCase().replace(/\s+/g, ".")}@karyasaarthi.com`;
+    const email = `${member.name.toLowerCase().replace(/\s+/g, ".")}@${emailDomain}`;
     const user = await prisma.user.upsert({
       where: { email },
       update: {
         name: member.name,
         role: member.role,
+        passwordHash: demoPasswordHash,
         calls: member.calls,
         connects: member.connects,
         conversion: member.conversion,

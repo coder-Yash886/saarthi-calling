@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createOtpForIdentifier } from "@/lib/otp";
+import { createOtpForIdentifier, invalidateActiveOtps, normalizeIdentifier } from "@/lib/otp";
 import { sendEmail } from "@/lib/mailer";
+import { prisma } from "@/lib/prisma";
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,6 +15,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Enter a valid work email or mobile number." },
         { status: 400 },
+      );
+    }
+
+    if (isPhone && process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "SMS OTP is not configured. Please use your email address to reset your password." },
+        { status: 400 },
+      );
+    }
+
+    const lookupIdentifier = normalizeIdentifier(identifier);
+    const account = await prisma.user.findFirst({
+      where: isEmail
+        ? { email: lookupIdentifier }
+        : { OR: [{ phone: lookupIdentifier }, { phone: identifier }] },
+    });
+    if (!account) {
+      return NextResponse.json(
+        { error: "No account found for this email or mobile number." },
+        { status: 404 },
       );
     }
 
@@ -31,6 +52,7 @@ export async function POST(req: NextRequest) {
         html: `<p>Your Saarthi Calling password reset code is <strong>${code}</strong>.</p><p>This code expires in 10 minutes.</p>`,
       });
       if (!mailResult.sent) {
+        await invalidateActiveOtps(normalized, "PASSWORD_RESET");
         console.error("Password reset email send failed:", mailResult.error);
         return NextResponse.json(
           { error: `Failed to send reset email: ${mailResult.error || "SMTP error"}` },

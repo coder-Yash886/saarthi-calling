@@ -20,19 +20,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await verifyOtpForIdentifier(identifier, otp, "PASSWORD_RESET", true);
-    if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
-    }
-
     const normalized = normalizeIdentifier(identifier);
     const isEmail = normalized.includes("@");
     const user = await prisma.user.findFirst({
-      where: isEmail ? { email: normalized } : { phone: normalized },
+      where: isEmail
+        ? { email: normalized }
+        : { OR: [{ phone: normalized }, { phone: identifier }] },
     });
 
     if (!user) {
       return NextResponse.json({ error: "No account found for this identifier." }, { status: 404 });
+    }
+
+    const result = await verifyOtpForIdentifier(identifier, otp, "PASSWORD_RESET", true);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
     }
 
     const passwordHash = await hashPassword(newPassword);

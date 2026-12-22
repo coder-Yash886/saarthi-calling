@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getCurrentUserFromToken, getSessionTokenFromRequest } from "@/lib/auth";
+import { generateFollowUpCode, withUniqueCode } from "@/lib/codes";
 
 export async function GET(req: NextRequest) {
+  const token = getSessionTokenFromRequest(req);
   try {
+    const user = await getCurrentUserFromToken(token);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const status = req.nextUrl.searchParams.get("status")?.trim();
     const followUps = await prisma.followUp.findMany({
       where: status ? { status } : undefined,
@@ -36,20 +43,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Lead not found." }, { status: 404 });
     }
 
-    const count = await prisma.followUp.count();
-    const followUp = await prisma.followUp.create({
-      data: {
-        code: `FU-${201 + count + Math.floor(Math.random() * 100)}`,
-        leadId: lead.id,
-        leadName: lead.name,
-        phone: lead.phone,
-        type,
-        dueAt,
-        status: "pending",
-        template,
-        userId: user.id,
-      },
-    });
+    const followUp = await withUniqueCode(generateFollowUpCode, (code) =>
+      prisma.followUp.create({
+        data: {
+          code,
+          leadId: lead.id,
+          leadName: lead.name,
+          phone: lead.phone,
+          type,
+          dueAt,
+          status: "pending",
+          template,
+          userId: user.id,
+        },
+      }),
+    );
 
     return NextResponse.json({ followUp }, { status: 201 });
   } catch (err) {

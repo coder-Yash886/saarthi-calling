@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from "@/lib/site";
 import { BackButton } from "@/components/ui/back-button";
 
 export default function Privacy() {
@@ -13,7 +14,7 @@ export default function Privacy() {
             <p className="mt-4"><strong>Information we collect:</strong> Contact details, call logs, lead data, and usage analytics.</p>
             <p className="mt-4"><strong>How we use it:</strong> To provide the CRM service, route calls, send follow-up reminders, and improve the platform.</p>
             <p className="mt-4"><strong>Data sharing:</strong> We do not sell your data. Data is processed on secure infrastructure.</p>
-            <p className="mt-4"><strong>Contact:</strong> support@karyasaarthi.com</p>
+            <p className="mt-4"><strong>Contact:</strong> {SUPPORT_EMAIL}</p>
           </div>
         </div>
       </main>

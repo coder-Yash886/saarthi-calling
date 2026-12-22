@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Phone,
   Clock,
@@ -50,8 +50,53 @@ interface DashboardSidebarProps {
   onCloseMobile?: () => void;
 }
 
+interface SidebarUser {
+  name: string;
+  email: string;
+  avatar?: string | null;
+}
+
 export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: DashboardSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = React.useState<SidebarUser | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.user) return;
+        setUser({
+          name: data.user.name || "User",
+          email: data.user.email || "",
+          avatar: data.user.avatar || null,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSignOut() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/login");
+      router.refresh();
+    }
+  }
+
+  const initials =
+    user?.avatar ||
+    (user?.name || "SC")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase())
+      .join("") ||
+    "SC";
 
   return (
     <aside
@@ -117,22 +162,27 @@ export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: Dashboar
 
         <div className="px-4 py-4 border-t border-border">
           <div className="flex items-center gap-3 p-2 rounded-lg border border-border/50 hover:bg-accent/50 transition-colors">
-            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-              DS
+            <div className="h-8 w-8 shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
+              {initials}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-semibold text-foreground truncate">
-                Demo User
+                {user?.name || "Loading..."}
               </span>
-              <span className="text-xs text-muted-foreground">saarthi.demo@example.com</span>
+              <span className="text-xs text-muted-foreground truncate">
+                {user?.email || " "}
+              </span>
             </div>
           </div>
-          <Link
-            href="/login"
-            className="mt-3 block w-full text-center text-sm font-medium text-destructive hover:bg-destructive/50 rounded-lg px-3 py-2 transition-colors"
+          <button
+            type="button"
+            onClick={() => {
+              void handleSignOut();
+            }}
+            className="mt-3 inline-flex w-full items-center justify-center text-sm font-medium text-destructive hover:bg-destructive/50 rounded-lg px-3 py-2 transition-colors"
           >
             <LogOut className="h-4 w-4 mr-2" /> Sign out
-          </Link>
+          </button>
         </div>
       </div>
     </aside>

@@ -28,7 +28,8 @@ export async function POST(req: NextRequest) {
 
     const normalized = normalizeIdentifier(identifier);
     const isEmail = normalized.includes("@");
-    const email = isEmail ? normalized : `${normalized.replace(/[^0-9]/g, "")}@phone.saarthi.local`;
+    const phoneEmailDomain = process.env.PHONE_EMAIL_DOMAIN?.trim() || "phone.saarthi.local";
+    const email = isEmail ? normalized : `${normalized.replace(/[^0-9]/g, "")}@${phoneEmailDomain}`;
 
     let user = await prisma.user.findFirst({
       where: isEmail ? { email: normalized } : { OR: [{ phone: normalized }, { email }] },

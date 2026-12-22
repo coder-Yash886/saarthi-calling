@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, ArrowRight, ArrowLeft, Eye, EyeOff, CheckCircle2, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { KARYA_SAARTHI_URL } from "@/lib/site";
+import { KARYA_SAARTHI_URL, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/site";
 
 export default function LoginPage() {
   const router = useRouter();
   const [loginMethod, setLoginMethod] = React.useState<"password" | "otp">("password");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [remember, setRemember] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -136,6 +137,8 @@ export default function LoginPage() {
   }
 
   function handleGoogleSignIn() {
+    // Full-page navigation is required to hit the OAuth redirect endpoint.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/api/auth/google");
   }
   // Read ?mode=demo / ?reset=success / ?error= / ?next= from the URL client-side via an
@@ -149,7 +152,11 @@ export default function LoginPage() {
   const params = new URLSearchParams(search);
   const resetDone = params.get("reset") === "success";
   const oauthError = params.get("error");
-  const nextPath = params.get("next") || "/dashboard";
+  const rawNext = params.get("next") || "";
+  const nextPath =
+    rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/login")
+      ? rawNext
+      : "/dashboard";
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -167,7 +174,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: email.trim(), password, remember }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -282,7 +289,7 @@ export default function LoginPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
+                      autoComplete="current-password"
                       placeholder="••••••••"
                       className={`${inputCls} pr-11`}
                     />
@@ -293,7 +300,12 @@ export default function LoginPage() {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                   <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                    <input type="checkbox" className="rounded border-input" />
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                      className="rounded border-input"
+                    />
                     Remember me
                   </label>
                   <Link href="/forgot-password" className="text-sm font-bold text-[#0D9488] dark:text-sky-300 hover:underline whitespace-nowrap">
@@ -334,7 +346,7 @@ export default function LoginPage() {
                           }
                         }}
                         autoComplete="off"
-                        placeholder="support@karyasaarthi.com or +91 98765 43210"
+                        placeholder={`${SUPPORT_EMAIL} or ${SUPPORT_PHONE}`}
                         className={inputCls}
                       />
                     </div>

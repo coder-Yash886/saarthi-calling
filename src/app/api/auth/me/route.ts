@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { computeInitials, getCurrentUser } from "@/lib/auth";
+import { computeInitials, getCurrentUser, getCurrentUserFromToken, getSessionTokenFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export async function GET() {
-  const user = await getCurrentUser();
+export async function GET(req: NextRequest) {
+  const token = getSessionTokenFromRequest(req);
+  const user = await getCurrentUserFromToken(token);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -19,7 +20,6 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
     const name = typeof body.name === "string" && body.name.trim().length >= 2 ? body.name.trim() : user.name;
-    const role = typeof body.role === "string" && body.role.trim() ? body.role.trim() : user.role;
     const phone = typeof body.phone === "string" ? body.phone.trim() : user.phone;
     const city = typeof body.city === "string" ? body.city.trim() : user.city;
 
@@ -27,7 +27,6 @@ export async function PATCH(req: NextRequest) {
       where: { id: user.id },
       data: {
         name,
-        role,
         phone,
         city,
         avatar: computeInitials(name),

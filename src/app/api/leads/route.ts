@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getCurrentUserFromToken, getSessionTokenFromRequest } from "@/lib/auth";
+import { generateLeadCode, withUniqueCode } from "@/lib/codes";
 
 export async function GET(req: NextRequest) {
+  const token = getSessionTokenFromRequest(req);
   try {
+    const user = await getCurrentUserFromToken(token);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const search = req.nextUrl.searchParams.get("search")?.trim() || "";
     const status = req.nextUrl.searchParams.get("status")?.trim() || "";
 
@@ -52,24 +59,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Name and phone are required." }, { status: 400 });
     }
 
-    const count = await prisma.lead.count();
-    const code = `L-${1001 + count + Math.floor(Math.random() * 100)}`;
-
-    const lead = await prisma.lead.create({
-      data: {
-        code,
-        name,
-        phone,
-        email: email || null,
-        city,
-        status,
-        source,
-        value,
-        notes,
-        assignedTo: user.name,
-        assignedUserId: user.id,
-      },
-    });
+    const lead = await withUniqueCode(generateLeadCode, (code) =>
+      prisma.lead.create({
+        data: {
+          code,
+          name,
+          phone,
+          email: email || null,
+          city,
+          status,
+          source,
+          value,
+          notes,
+          assignedTo: user.name,
+          assignedUserId: user.id,
+        },
+      }),
+    );
 
     return NextResponse.json({ lead }, { status: 201 });
   } catch (err) {

@@ -1,7 +1,9 @@
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 export const SESSION_COOKIE_NAME = "sc_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -13,14 +15,6 @@ export interface SessionPayload {
   role: string;
 }
 
-function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_ACCESS_SECRET ||
-    process.env.JWT_REFRESH_SECRET ||
-    "saarthi_calling_dev_fallback_secret";
-  return new TextEncoder().encode(secret);
-}
-
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
 }
@@ -29,7 +23,10 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
-export async function signSessionToken(payload: SessionPayload): Promise<string> {
+export async function signSessionToken(
+  payload: SessionPayload,
+  ttlSeconds = SESSION_TTL_SECONDS,
+): Promise<string> {
   return new SignJWT({
     email: payload.email,
     name: payload.name,
@@ -38,7 +35,7 @@ export async function signSessionToken(payload: SessionPayload): Promise<string>
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
+    .setExpirationTime(`${ttlSeconds}s`)
     .sign(getJwtSecret());
 }
 
@@ -76,8 +73,11 @@ export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   return verifySessionToken(token);
 }
 
-export async function getCurrentUser() {
-  const session = await getSessionFromCookies();
+export function getSessionTokenFromRequest(req: NextRequest): string | null {
+  return req.cookies.get(SESSION_COOKIE_NAME)?.value ?? null;
+}
+
+async function findCurrentUser(session: SessionPayload | null) {
   if (!session) return null;
   return prisma.user.findUnique({
     where: { id: session.sub },
@@ -97,6 +97,19 @@ export async function getCurrentUser() {
       createdAt: true,
     },
   });
+}
+
+export async function getCurrentUser() {
+  return findCurrentUser(await getSessionFromCookies());
+}
+
+export async function getCurrentUserFromToken(token: string | null) {
+  if (!token) return null;
+  return findCurrentUser(await verifySessionToken(token));
+}
+
+export async function getCurrentUserFromRequest(req: NextRequest) {
+  return getCurrentUserFromToken(getSessionTokenFromRequest(req));
 }
 
 export function computeInitials(name: string): string {

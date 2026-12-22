@@ -333,7 +333,7 @@ export default function ForgotPasswordPage() {
                 onClick={resetPassword}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#EA580C] text-white font-extrabold tracking-wide py-3 shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all"
               >
-                Reset Password &amp; Sign In <CheckCircle2 className="h-4 w-4" />
+                Reset Password <CheckCircle2 className="h-4 w-4" />
               </button>
             </div>
           )}

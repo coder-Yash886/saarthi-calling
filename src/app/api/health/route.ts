@@ -11,6 +11,10 @@ export async function GET() {
       service: "saarthi-calling-backend",
       database: "connected",
       googleOAuthConfigured: google.isConfigured,
+      emailOtpConfigured: Boolean(
+        process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS,
+      ),
+      jwtConfigured: Boolean(process.env.JWT_ACCESS_SECRET),
       timestamp: new Date().toISOString(),
     });
   } catch (err) {

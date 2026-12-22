@@ -9,16 +9,17 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export default function DashboardProfilePage() {
   const router = useRouter();
-  const [name, setName] = React.useState("Demo User");
-  const [role, setRole] = React.useState("Senior Sales Telecaller");
-  const [email, setEmail] = React.useState("support@karyasaarthi.com");
-  const [phone, setPhone] = React.useState("+91 98765 43210");
-  const [city, setCity] = React.useState("Bengaluru");
+  const [name, setName] = React.useState("");
+  const [role, setRole] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [phone, setPhone] = React.useState("");
+  const [city, setCity] = React.useState("");
 
   const [callAlerts, setCallAlerts] = React.useState(true);
   const [followupReminders, setFollowupReminders] = React.useState(true);
   const [dailySummary, setDailySummary] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
+  const [saveError, setSaveError] = React.useState("");
 
   React.useEffect(() => {
     let active = true;
@@ -44,22 +45,29 @@ export default function DashboardProfilePage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/auth/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name,
-        role,
-        phone,
-        city,
-        callAlerts,
-        followupReminders,
-        dailySummary,
-      }),
-    });
-    if (res.ok) {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+    setSaveError("");
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          phone,
+          city,
+          callAlerts,
+          followupReminders,
+          dailySummary,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 3000);
+      } else {
+        setSaveError(data.error || "Failed to save profile.");
+      }
+    } catch {
+      setSaveError("Network error while saving profile.");
     }
   }
 
@@ -74,7 +82,7 @@ export default function DashboardProfilePage() {
     .filter(Boolean)
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
-    .join("") || "DU";
+    .join("") || "SC";
 
   const inputCls =
     "w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent";
@@ -136,6 +144,14 @@ export default function DashboardProfilePage() {
           <CheckCircle2 className="h-4 w-4 shrink-0" /> Profile preferences saved.
         </div>
       )}
+      {saveError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm font-bold text-red-700 dark:text-red-300"
+        >
+          {saveError}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Edit Profile Form */}
@@ -159,13 +175,13 @@ export default function DashboardProfilePage() {
               <label htmlFor="prof-role" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Role
               </label>
-              <input id="prof-role" value={role} onChange={(e) => setRole(e.target.value)} className={inputCls} />
+              <input id="prof-role" value={role} readOnly className={`${inputCls} opacity-70 cursor-not-allowed`} />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="prof-email" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Work Email
               </label>
-              <input id="prof-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+              <input id="prof-email" type="email" value={email} readOnly className={`${inputCls} opacity-70 cursor-not-allowed`} />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="prof-phone" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

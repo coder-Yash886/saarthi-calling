@@ -20,13 +20,17 @@ export async function POST(req: NextRequest) {
       data: { name, email, message },
     });
 
-    const notifyTo = process.env.SMTP_USER || process.env.ADMIN_EMAIL;
+    const notifyTo =
+      process.env.CONTACT_NOTIFY_EMAIL || process.env.SMTP_USER || process.env.ADMIN_EMAIL;
     if (notifyTo) {
-      await sendEmail({
+      const mailResult = await sendEmail({
         to: notifyTo,
         subject: `Saarthi Calling Inquiry from ${name}`,
         text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
       });
+      if (!mailResult.sent) {
+        console.error("Contact inquiry notification failed:", mailResult.error);
+      }
     }
 
     return NextResponse.json({ inquiry }, { status: 201 });

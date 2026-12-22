@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createOtpForIdentifier } from "@/lib/otp";
+import { createOtpForIdentifier, invalidateActiveOtps } from "@/lib/otp";
 import { sendEmail } from "@/lib/mailer";
 
 export async function POST(req: NextRequest) {
@@ -17,6 +17,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (isPhone && process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "SMS OTP is not configured. Please use your email address to receive the OTP." },
+        { status: 400 },
+      );
+    }
+
     const { code, identifier: normalized } = await createOtpForIdentifier(identifier, "LOGIN");
 
     let delivery: "email" | "preview" = "preview";
@@ -28,6 +35,7 @@ export async function POST(req: NextRequest) {
         html: `<p>Your 6-digit Saarthi Calling login OTP is <strong>${code}</strong>.</p><p>This code expires in 10 minutes.</p>`,
       });
       if (!mailResult.sent) {
+        await invalidateActiveOtps(normalized, "LOGIN");
         console.error("OTP email send failed:", mailResult.error);
         return NextResponse.json(
           { error: `Failed to send OTP email: ${mailResult.error || "SMTP error"}` },

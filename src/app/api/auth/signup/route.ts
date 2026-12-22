@@ -21,9 +21,9 @@ export async function POST(req: NextRequest) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "Please enter a valid email ID." }, { status: 400 });
     }
-    if (password.length < 6) {
+    if (password.length < 8) {
       return NextResponse.json(
-        { error: "Please create a password (at least 6 characters)." },
+        { error: "Please create a password (at least 8 characters)." },
         { status: 400 },
       );
     }

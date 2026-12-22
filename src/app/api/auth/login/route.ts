@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
+    const remember = body.remember === true;
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
       return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
@@ -30,12 +31,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 
-    const token = await signSessionToken({
-      sub: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-    });
+    const ttlSeconds = remember ? 60 * 60 * 24 * 30 : undefined;
+    const token = await signSessionToken(
+      {
+        sub: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+      },
+      ttlSeconds,
+    );
 
     const res = NextResponse.json({
       user: {
@@ -46,7 +51,7 @@ export async function POST(req: NextRequest) {
         avatar: user.avatar,
       },
     });
-    res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
+    res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(ttlSeconds));
     return res;
   } catch (err) {
     console.error("Login error:", err);

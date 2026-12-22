@@ -17,7 +17,18 @@ export function hashOtp(code: string): string {
 
 export function normalizeIdentifier(identifier: string): string {
   const trimmed = identifier.trim();
-  return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed.replace(/\s+/g, "");
+  return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed.replace(/[\s-]+/g, "");
+}
+
+export async function invalidateActiveOtps(
+  rawIdentifier: string,
+  purpose: OtpPurpose,
+): Promise<void> {
+  const identifier = normalizeIdentifier(rawIdentifier);
+  await prisma.otpCode.updateMany({
+    where: { identifier, purpose, consumedAt: null },
+    data: { consumedAt: new Date() },
+  });
 }
 
 export async function createOtpForIdentifier(
@@ -28,10 +39,7 @@ export async function createOtpForIdentifier(
   const code = generateNumericOtp(6);
   const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
 
-  await prisma.otpCode.updateMany({
-    where: { identifier, purpose, consumedAt: null },
-    data: { consumedAt: new Date() },
-  });
+  await invalidateActiveOtps(identifier, purpose);
 
   await prisma.otpCode.create({
     data: {

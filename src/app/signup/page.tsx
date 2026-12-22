@@ -34,8 +34,8 @@ export default function SignUpPage() {
       setError("Please enter a valid email ID.");
       return;
     }
-    if (password.length < 6) {
-      setError("Please create a password (at least 6 characters).");
+    if (password.length < 8) {
+      setError("Please create a password (at least 8 characters).");
       return;
     }
     setError("");
@@ -61,6 +61,8 @@ export default function SignUpPage() {
   }
 
   function handleGoogleSignUp() {
+    // Full-page navigation is required to hit the OAuth redirect endpoint.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/api/auth/google");
   }
 
