@@ -31,15 +31,29 @@ export default function ForgotPasswordPage() {
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier.trim());
   const isPhone = /^[+]?[\d\s-]{10,15}$/.test(identifier.trim());
 
-  function toStep2() {
+  async function toStep2() {
     if (!isEmail && !isPhone) {
       setError("Enter a valid work email or mobile number.");
       return;
     }
     setError("");
-    setResendIn(RESEND_SECONDS);
-    setStep(2);
-    setTimeout(() => otpRefs.current[0]?.focus(), 60);
+    try {
+      const res = await fetch("/api/auth/forgot-password/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: identifier.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to send verification code.");
+        return;
+      }
+      setResendIn(RESEND_SECONDS);
+      setStep(2);
+      setTimeout(() => otpRefs.current[0]?.focus(), 60);
+    } catch {
+      setError("Network error while sending verification code.");
+    }
   }
 
   function handleOtpChange(index: number, value: string) {
@@ -58,16 +72,31 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  function toStep3() {
-    if (otp.join("").length !== 6) {
+  async function toStep3() {
+    const code = otp.join("");
+    if (code.length !== 6) {
       setError("Enter the 6-digit verification code.");
       return;
     }
     setError("");
-    setStep(3);
+    try {
+      const res = await fetch("/api/auth/forgot-password/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: identifier.trim(), otp: code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Invalid verification code.");
+        return;
+      }
+      setStep(3);
+    } catch {
+      setError("Network error while verifying code.");
+    }
   }
 
-  function resetPassword() {
+  async function resetPassword() {
     if (newPassword.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
@@ -77,7 +106,25 @@ export default function ForgotPasswordPage() {
       return;
     }
     setError("");
-    router.push("/login?reset=success");
+    try {
+      const res = await fetch("/api/auth/forgot-password/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          otp: otp.join(""),
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to reset password.");
+        return;
+      }
+      router.push("/login?reset=success");
+    } catch {
+      setError("Network error while resetting password.");
+    }
   }
 
   const inputCls =

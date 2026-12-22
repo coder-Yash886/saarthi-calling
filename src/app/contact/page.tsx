@@ -29,9 +29,20 @@ export default function Contact() {
           </div>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              setSubmitted(true);
+              try {
+                const res = await fetch("/api/contact", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(form),
+                });
+                if (res.ok) {
+                  setSubmitted(true);
+                }
+              } catch {
+                // ignore network error
+              }
             }}
             className="w-full max-w-xl min-w-0 rounded-3xl border border-slate-200 dark:border-[#2B4C73] bg-card/95 p-4 shadow-[0_20px_50px_-12px_rgba(15,44,89,0.18)] backdrop-blur-xl sm:p-8 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.55)]"
           >

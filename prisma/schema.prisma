@@ -1,0 +1,138 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  OTP
+}
+
+enum OtpPurpose {
+  LOGIN
+  PASSWORD_RESET
+}
+
+model User {
+  id                String       @id @default(cuid())
+  name              String
+  email             String       @unique
+  passwordHash      String?
+  role              String       @default("Telecaller")
+  phone             String?
+  city              String?
+  avatar            String?
+  googleId          String?      @unique
+  authProvider      AuthProvider @default(LOCAL)
+  emailVerified     Boolean      @default(false)
+  calls             Int          @default(0)
+  connects          Int          @default(0)
+  conversion        Int          @default(0)
+  callAlerts        Boolean      @default(true)
+  followupReminders Boolean      @default(true)
+  dailySummary      Boolean      @default(false)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  leads     Lead[]
+  callLogs  CallLog[]
+  followUps FollowUp[]
+
+  @@map("users")
+}
+
+model OtpCode {
+  id         String     @id @default(cuid())
+  identifier String
+  codeHash   String
+  purpose    OtpPurpose
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@index([identifier, purpose])
+  @@map("otp_codes")
+}
+
+model Lead {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  phone          String
+  email          String?
+  status         String   @default("new")
+  source         String   @default("Website")
+  value          Int      @default(0)
+  lastContact    String   @default("Never")
+  nextFollowUp   String   @default("N/A")
+  disposition    String?
+  assignedTo     String   @default("Amit Rao")
+  assignedUserId String?
+  notes          String   @default("")
+  city           String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  assignedUser User?      @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  callLogs     CallLog[]
+  followUps    FollowUp[]
+
+  @@index([status])
+  @@map("leads")
+}
+
+model CallLog {
+  id              String   @id @default(cuid())
+  leadId          String
+  userId          String?
+  phone           String
+  durationSeconds Int      @default(0)
+  disposition     String
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@map("call_logs")
+}
+
+model FollowUp {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  leadId    String
+  leadName  String
+  phone     String
+  type      String   @default("call")
+  dueAt     String
+  status    String   @default("pending")
+  template  String?
+  userId    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("follow_ups")
+}
+
+model ContactInquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+
+  @@map("contact_inquiries")
+}

@@ -2,11 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail, Phone, MapPin, Shield, Bell, CheckCircle2, Save, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Mail, Phone, MapPin, Shield, Bell, CheckCircle2, Save, Sparkles, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export default function DashboardProfilePage() {
+  const router = useRouter();
   const [name, setName] = React.useState("Demo User");
   const [role, setRole] = React.useState("Senior Sales Telecaller");
   const [email, setEmail] = React.useState("support@karyasaarthi.com");
@@ -18,10 +20,53 @@ export default function DashboardProfilePage() {
   const [dailySummary, setDailySummary] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
 
-  function handleSave(e: React.FormEvent) {
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.user) return;
+        const u = data.user;
+        if (u.name) setName(u.name);
+        if (u.role) setRole(u.role);
+        if (u.email) setEmail(u.email);
+        if (u.phone) setPhone(u.phone);
+        if (u.city) setCity(u.city);
+        if (typeof u.callAlerts === "boolean") setCallAlerts(u.callAlerts);
+        if (typeof u.followupReminders === "boolean") setFollowupReminders(u.followupReminders);
+        if (typeof u.dailySummary === "boolean") setDailySummary(u.dailySummary);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    const res = await fetch("/api/auth/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        role,
+        phone,
+        city,
+        callAlerts,
+        followupReminders,
+        dailySummary,
+      }),
+    });
+    if (res.ok) {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
   }
 
   const initials = name
@@ -48,6 +93,9 @@ export default function DashboardProfilePage() {
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-muted-foreground">Appearance</span>
           <ThemeToggle />
+          <Button type="button" variant="outline" size="sm" onClick={handleLogout}>
+            <LogOut className="mr-1.5 h-3.5 w-3.5" /> Sign Out
+          </Button>
         </div>
       </div>
 
@@ -85,7 +133,7 @@ export default function DashboardProfilePage() {
           role="status"
           className="flex items-center gap-2 rounded-2xl border border-emerald-300 dark:border-emerald-400/40 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-800 dark:text-emerald-200 animate-toast-in"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" /> Profile preferences updated (mock preview).
+          <CheckCircle2 className="h-4 w-4 shrink-0" /> Profile preferences saved.
         </div>
       )}
 
