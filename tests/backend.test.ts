@@ -91,6 +91,7 @@ import { hashPassword, verifyPassword, signSessionToken, verifySessionToken, SES
 import { sendEmail } from "@/lib/mailer";
 import { generateGoogleAuthUrl, getGoogleOAuthConfig } from "@/lib/google-auth";
 import { generateNumericOtp, hashOtp } from "@/lib/otp";
+import { sanitizePostgresUrl, resolveDatabaseConfig } from "@/lib/database-url";
 import { GET as healthGET } from "@/app/api/health/route";
 import { POST as signupPOST } from "@/app/api/auth/signup/route";
 import { POST as loginPOST } from "@/app/api/auth/login/route";
@@ -599,5 +600,44 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
       }),
     );
     expect(res.status).toBe(201);
+  });
+});
+
+describe("Database URL sanitization", () => {
+  it("keeps valid PostgreSQL URLs intact", () => {
+    const url = "postgresql://postgres.ref:secret@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true&schema=saarthi_calling";
+    expect(sanitizePostgresUrl(url)).toBe(url);
+  });
+
+  it("repairs quotes, whitespace and accidental env-key prefixes", () => {
+    const url = 'DATABASE_URL="postgresql://user:pass@aws-0.pooler.supabase.com :6543/postgres?schema=saarthi_calling"';
+    expect(sanitizePostgresUrl(url)).toBe(
+      "postgresql://user:pass@aws-0.pooler.supabase.com:6543/postgres?schema=saarthi_calling",
+    );
+  });
+
+  it("removes angle brackets and spaces from the hostname", () => {
+    const url = "postgresql://user:p@ss/word#1@aws-0-ap-southeast-1.pooler.supabase.com :6543/postgres?schema=saarthi_calling";
+    const sanitized = sanitizePostgresUrl(url);
+    expect(sanitized).toBe(
+      "postgresql://user:p%40ss%2Fword%231@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?schema=saarthi_calling",
+    );
+  });
+
+  it("rejects placeholder or non-postgres URLs", () => {
+    expect(sanitizePostgresUrl("postgresql://postgres:pass@<host>:6543/postgres")).toBeNull();
+    expect(sanitizePostgresUrl("mysql://user:pass@localhost:3306/db")).toBeNull();
+    expect(sanitizePostgresUrl(undefined)).toBeNull();
+  });
+
+  it("falls back to Supabase/Vercel POSTGRES_* aliases when DATABASE_URL is malformed", () => {
+    const config = resolveDatabaseConfig({
+      DATABASE_URL: "postgresql://postgres:pass@<host>:6543/postgres",
+      POSTGRES_PRISMA_URL: "postgresql://postgres.ref:pass@aws-0.pooler.supabase.com:6543/postgres?pgbouncer=true",
+    });
+    expect(config.urlSource).toBe("POSTGRES_PRISMA_URL");
+    expect(config.url).toContain("aws-0.pooler.supabase.com:6543");
+    expect(config.url).toContain("schema=saarthi_calling");
+    expect(config.issues).toEqual([]);
   });
 });
