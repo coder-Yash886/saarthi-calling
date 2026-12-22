@@ -61,6 +61,13 @@ export default function DashboardProfilePage() {
       });
       const data = await res.json();
       if (res.ok) {
+        const data = await res.json();
+        if (data?.user) {
+          if (typeof data.user.name === "string") setName(data.user.name);
+          if (typeof data.user.phone === "string") setPhone(data.user.phone);
+          if (typeof data.user.city === "string") setCity(data.user.city);
+        }
+        window.dispatchEvent(new Event("saarthi:profile-updated"));
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
       } else {

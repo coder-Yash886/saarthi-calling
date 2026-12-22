@@ -24,7 +24,15 @@ export async function GET(req: NextRequest) {
       orderBy: { calls: "desc" },
     });
 
-    return NextResponse.json({ members });
+    const membersWithConversion = members.map((member) => ({
+      ...member,
+      conversion:
+        member.calls > 0
+          ? Math.round((member.connects / member.calls) * 100)
+          : member.conversion,
+    }));
+
+    return NextResponse.json({ members: membersWithConversion });
   } catch (err) {
     console.error("GET /api/team error:", err);
     return NextResponse.json({ error: "Failed to fetch team analytics." }, { status: 500 });

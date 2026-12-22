@@ -122,13 +122,13 @@ function memberInitials(member: TeamMemberRecord): string {
     .toUpperCase();
 }
 
-function MemberCard({ name, role, calls, connects, conversion }: { name: string; role: string; calls: number; connects: number; conversion: number; avatar?: string | null }) {
+function MemberCard({ name, role, calls, connects, conversion, avatar }: { name: string; role: string; calls: number; connects: number; conversion: number; avatar?: string | null }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-            {memberInitials({ id: "", name, role, calls, connects, conversion, avatar: null })}
+            {memberInitials({ id: "", name, role, calls, connects, conversion, avatar: avatar ?? null })}
           </div>
           <div>
             <p className="text-sm font-bold text-foreground">{name}</p>

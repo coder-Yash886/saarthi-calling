@@ -63,19 +63,26 @@ export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: Dashboar
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/auth/me")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data?.user) return;
-        setUser({
-          name: data.user.name || "User",
-          email: data.user.email || "",
-          avatar: data.user.avatar || null,
-        });
-      })
-      .catch(() => {});
+
+    function loadUser() {
+      fetch("/api/auth/me")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data?.user) return;
+          setUser({
+            name: data.user.name || "User",
+            email: data.user.email || "",
+            avatar: data.user.avatar || null,
+          });
+        })
+        .catch(() => {});
+    }
+
+    loadUser();
+    window.addEventListener("saarthi:profile-updated", loadUser);
     return () => {
       active = false;
+      window.removeEventListener("saarthi:profile-updated", loadUser);
     };
   }, []);
 
