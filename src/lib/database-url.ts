@@ -40,18 +40,39 @@ function stripSurroundingQuotes(value: string): string {
 
 function encodeUserInfoPart(part: string): string {
   let out = "";
-  for (let i = 0; i < part.length; i++) {
+  for (let i = 0; i < part.length; ) {
     const ch = part[i];
     if (ch === "%" && /^[0-9A-Fa-f]{2}$/.test(part.slice(i + 1, i + 3))) {
       out += ch + part.slice(i + 1, i + 3);
-      i += 2;
+      i += 3;
+      continue;
+    }
+    if (ch === "%") {
+      out += "%25";
+      i += 1;
       continue;
     }
     if (/[A-Za-z0-9\-._~!$&'()*+,;=]/.test(ch)) {
       out += ch;
-    } else {
-      out += encodeURIComponent(ch);
+      i += 1;
+      continue;
     }
+    const code = part.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < part.length) {
+      const next = part.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += encodeURIComponent(part.slice(i, i + 2));
+        i += 2;
+        continue;
+      }
+    }
+    if (code >= 0xd800 && code <= 0xdfff) {
+      out += "%EF%BF%BD";
+      i += 1;
+      continue;
+    }
+    out += encodeURIComponent(ch);
+    i += 1;
   }
   return out;
 }
@@ -66,6 +87,10 @@ function encodeUserInfo(userInfo: string): string {
   return `${encodeUserInfoPart(username)}:${encodeUserInfoPart(password)}`;
 }
 
+function cleanPortPart(rawPort: string): string {
+  return rawPort.trim().replace(/^[^0-9]+|[^0-9]+$/g, "");
+}
+
 function normalizeHostPort(rawHostPort: string): string | null {
   const hostPort = rawHostPort.trim().replace(/[\s<>"`\\]+/g, "");
   if (!hostPort) return null;
@@ -78,12 +103,21 @@ function normalizeHostPort(rawHostPort: string): string | null {
 
   const colonIndex = hostPort.lastIndexOf(":");
   const hostPart = colonIndex === -1 ? hostPort : hostPort.slice(0, colonIndex);
-  const portPart = colonIndex === -1 ? "" : hostPort.slice(colonIndex + 1).trim();
-  const hostname = hostPart.replace(/[^A-Za-z0-9.-]/g, "").replace(/^\.+|\.+$/g, "");
+  const portPart = cleanPortPart(
+    colonIndex === -1 ? "" : hostPort.slice(colonIndex + 1),
+  );
+  const hostname = hostPart
+    .replace(/[^A-Za-z0-9.-]/g, "")
+    .replace(/^\.+|\.+$/g, "")
+    .replace(/\.{2,}/g, ".");
 
   if (!hostname) return null;
   const looksLikeLocalhost =
-    hostname === "localhost" || hostname === "127.0.0.1" || /^[A-Za-z0-9-]+$/.test(hostname) && hostname.length <= 63 && !rawHostPort.includes("<");
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    (/^[A-Za-z0-9-]+$/.test(hostname) &&
+      hostname.length <= 63 &&
+      !rawHostPort.includes("<"));
   if (!hostname.includes(".") && !looksLikeLocalhost) return null;
   if (hostname.includes("..")) return null;
 
@@ -106,18 +140,22 @@ export function sanitizePostgresUrl(raw: string | undefined): string | null {
 
   let value = stripSurroundingQuotes(stripWrapping(raw));
   value = value.replace(/^export\s+/i, "");
-  value = value.replace(/^[A-Za-z_][A-Za-z0-9_]*=/, "").trim();
+  value = value.replace(/^[A-Za-z_][A-Za-z0-9_]*\s*=\s*/, "").trim();
   value = stripSurroundingQuotes(value);
-  const extraEnvLine = value.search(/\r?\n[A-Za-z_][A-Za-z0-9_]*=/);
+  const extraEnvLine = value.search(/\r?\n[A-Za-z_][A-Za-z0-9_]*\s*=/);
   if (extraEnvLine !== -1) {
     value = value.slice(0, extraEnvLine).trim();
   }
-  value = value.replace(/;\s*$/, "").trim();
 
-  const schemeMatch = value.match(/^(postgres(?:ql)?):\/\//i);
-  if (!schemeMatch) return null;
+  // Tolerate wrappers such as `psql 'postgresql://...'` or stray labels
+  // before the URL, then trim wrapper characters left at the end.
+  const schemeMatch = value.match(/(postgres(?:ql)?):\/\//i);
+  if (!schemeMatch || schemeMatch.index === undefined) return null;
   const scheme = `${schemeMatch[1].toLowerCase()}://`;
-  const rest = value.slice(schemeMatch[0].length).trim();
+  value = value
+    .slice(schemeMatch.index + schemeMatch[0].length)
+    .replace(/[\s'"`;)\]]+$/g, "");
+  const rest = value.trim();
   if (!rest) return null;
 
   const atIndex = rest.lastIndexOf("@");
@@ -158,6 +196,139 @@ export interface ResolvedDatabaseConfig {
   issues: string[];
 }
 
+interface PreparedRawUrl {
+  value: string;
+  scheme: string | null;
+  rest: string;
+}
+
+function prepareRawUrl(raw: string | undefined): PreparedRawUrl {
+  if (!raw) return { value: "", scheme: null, rest: "" };
+  let value = stripSurroundingQuotes(stripWrapping(raw));
+  value = value.replace(/^export\s+/i, "");
+  value = value.replace(/^[A-Za-z_][A-Za-z0-9_]*\s*=\s*/, "").trim();
+  value = stripSurroundingQuotes(value);
+  const extraEnvLine = value.search(/\r?\n[A-Za-z_][A-Za-z0-9_]*\s*=/);
+  if (extraEnvLine !== -1) {
+    value = value.slice(0, extraEnvLine).trim();
+  }
+  const schemeMatch = value.match(/(postgres(?:ql)?):\/\//i);
+  if (!schemeMatch || schemeMatch.index === undefined) {
+    return { value, scheme: null, rest: "" };
+  }
+  const scheme = `${schemeMatch[1].toLowerCase()}://`;
+  const rest = value
+    .slice(schemeMatch.index + schemeMatch[0].length)
+    .replace(/[\s'"`;)\]]+$/g, "")
+    .trim();
+  return { value, scheme, rest };
+}
+
+function extractRawHostPort(rest: string): {
+  atSignCount: number;
+  hostPort: string;
+} {
+  const atSignCount = (rest.match(/@/g) ?? []).length;
+  const atIndex = rest.lastIndexOf("@");
+  const hostAndSuffix = atIndex === -1 ? rest : rest.slice(atIndex + 1);
+  const hostPort = (hostAndSuffix.match(/^([^/?#]*)/)?.[1] ?? "").trim();
+  return { atSignCount, hostPort };
+}
+
+export function describePostgresUrlProblem(raw: string | undefined): string {
+  if (!raw || !raw.trim()) return "value is empty";
+  const prepared = prepareRawUrl(raw);
+  if (!prepared.scheme) return "must start with postgresql:// or postgres://";
+  if (!prepared.rest) return "value is just the scheme with no connection details";
+  const { hostPort } = extractRawHostPort(prepared.rest);
+  if (!hostPort) return "hostname is empty";
+  if (/[<>]/.test(hostPort)) {
+    return "hostname contains placeholder angle brackets like <host>";
+  }
+  const normalized = normalizeHostPort(hostPort);
+  if (!normalized) {
+    const colonIndex = hostPort.lastIndexOf(":");
+    const portPart = cleanPortPart(
+      colonIndex === -1 ? "" : hostPort.slice(colonIndex + 1),
+    );
+    const rawPortPart =
+      colonIndex === -1 ? "" : hostPort.slice(colonIndex + 1).trim();
+    if (rawPortPart && !portPart) return "port is missing or not numeric";
+    if (portPart && !/^\d{1,5}$/.test(portPart)) return "port is not numeric";
+    if (portPart && (Number(portPart) < 1 || Number(portPart) > 65535)) {
+      return "port is outside the valid 1-65535 range";
+    }
+    const strippedHost = hostPort
+      .replace(/[^A-Za-z0-9.-]/g, "")
+      .replace(/^\.+|\.+$/g, "");
+    if (!strippedHost) {
+      return "hostname contains no valid host characters (only spaces/symbols)";
+    }
+    return "hostname is missing a valid domain (check for a placeholder)";
+  }
+  return "could not be parsed into a valid PostgreSQL URL";
+}
+
+export interface PostgresUrlDiagnostics {
+  rawLength: number;
+  schemeFound: string | null;
+  atSignCount: number;
+  lineCount: number;
+  hasWhitespace: boolean;
+  hasPlaceholderBrackets: boolean;
+  hostPortShape: string | null;
+  hostInvalidCodePoints: string[];
+  problem: string;
+}
+
+function shapeHostPort(hostPort: string): string {
+  return hostPort
+    .slice(0, 120)
+    .replace(/[A-Za-z]/g, "a")
+    .replace(/[0-9]/g, "0");
+}
+
+/**
+ * Returns non-secret diagnostics describing why an env connection URL was
+ * rejected. Never includes usernames, passwords or the raw URL.
+ */
+export function diagnosePostgresUrl(
+  raw: string | undefined,
+): PostgresUrlDiagnostics {
+  const prepared = prepareRawUrl(raw);
+  const { atSignCount, hostPort } = extractRawHostPort(prepared.rest);
+  const invalid = new Set<string>();
+  for (const ch of hostPort) {
+    if (!/[A-Za-z0-9.:-]/.test(ch)) {
+      invalid.add(`U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`);
+    }
+  }
+  return {
+    rawLength: raw?.length ?? 0,
+    schemeFound: prepared.scheme,
+    atSignCount,
+    lineCount: raw ? raw.split(/\r?\n/).length : 0,
+    hasWhitespace: Boolean(raw && /\s/.test(raw)),
+    hasPlaceholderBrackets: /[<>]/.test(raw ?? ""),
+    hostPortShape: atSignCount > 0 && hostPort ? shapeHostPort(hostPort) : null,
+    hostInvalidCodePoints: [...invalid].sort(),
+    problem: describePostgresUrlProblem(raw),
+  };
+}
+
+export function diagnoseDatabaseEnv(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, PostgresUrlDiagnostics> {
+  const keys = [...new Set([...DATABASE_URL_KEYS, ...DIRECT_URL_KEYS])];
+  const diagnostics: Record<string, PostgresUrlDiagnostics> = {};
+  for (const key of keys) {
+    const raw = env[key];
+    if (!raw || !raw.trim()) continue;
+    diagnostics[key] = diagnosePostgresUrl(raw);
+  }
+  return diagnostics;
+}
+
 function findValidUrl(
   env: Record<string, string | undefined>,
   keys: string[],
@@ -170,7 +341,7 @@ function findValidUrl(
     if (sanitized) {
       return { value: sanitized, source: key };
     }
-    const issue = `${key} is set but is not a valid PostgreSQL connection URL`;
+    const issue = `${key} is set but is not a valid PostgreSQL connection URL (${describePostgresUrlProblem(raw)})`;
     if (!issues.includes(issue)) issues.push(issue);
   }
   return null;
@@ -196,15 +367,15 @@ export function resolveDatabaseConfig(
   const primary = findValidUrl(env, DATABASE_URL_KEYS, issues);
   const direct = findValidUrl(env, DIRECT_URL_KEYS, issues);
   const primaryUrl = primary ? withDefaultSchema(primary.value, defaultSchema) : null;
-  const directUrl = direct
-    ? withDefaultSchema(direct.value, defaultSchema)
-    : primaryUrl;
+  const directUrl = direct ? withDefaultSchema(direct.value, defaultSchema) : null;
+  const usableUrl = primaryUrl ?? directUrl;
+  const usableDirect = directUrl ?? primaryUrl;
 
   return {
-    url: primaryUrl,
-    directUrl,
-    urlSource: primary?.source ?? null,
-    directUrlSource: direct?.source ?? primary?.source ?? null,
-    issues: primary ? [] : issues,
+    url: usableUrl,
+    directUrl: usableDirect,
+    urlSource: usableUrl ? (primary ? primary.source : (direct?.source ?? null)) : null,
+    directUrlSource: usableDirect ? (direct ? direct.source : (primary?.source ?? null)) : null,
+    issues: usableUrl ? [] : issues,
   };
 }

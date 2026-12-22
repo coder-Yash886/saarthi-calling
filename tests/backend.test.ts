@@ -91,7 +91,11 @@ import { hashPassword, verifyPassword, signSessionToken, verifySessionToken, SES
 import { sendEmail } from "@/lib/mailer";
 import { generateGoogleAuthUrl, getGoogleOAuthConfig } from "@/lib/google-auth";
 import { generateNumericOtp, hashOtp } from "@/lib/otp";
-import { sanitizePostgresUrl, resolveDatabaseConfig } from "@/lib/database-url";
+import {
+  sanitizePostgresUrl,
+  resolveDatabaseConfig,
+  diagnosePostgresUrl,
+} from "@/lib/database-url";
 import { GET as healthGET } from "@/app/api/health/route";
 import { POST as signupPOST } from "@/app/api/auth/signup/route";
 import { POST as loginPOST } from "@/app/api/auth/login/route";
@@ -639,5 +643,60 @@ describe("Database URL sanitization", () => {
     expect(config.url).toContain("aws-0.pooler.supabase.com:6543");
     expect(config.url).toContain("schema=saarthi_calling");
     expect(config.issues).toEqual([]);
+  });
+
+  it("falls back to DIRECT_URL when DATABASE_URL is a placeholder host", () => {
+    const config = resolveDatabaseConfig({
+      DATABASE_URL: "postgresql://postgres:pass@<host>:6543/postgres",
+      DIRECT_URL: "postgresql://postgres.ref:pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+    });
+    expect(config.urlSource).toBe("DIRECT_URL");
+    expect(config.url).toContain("aws-0-ap-southeast-1.pooler.supabase.com:5432");
+    expect(config.issues).toEqual([]);
+  });
+
+  it("extracts PostgreSQL URLs wrapped by shell/tool output or spaced assignments", () => {
+    const raw =
+      "psql 'postgresql://user:pa ss@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true'";
+    const sanitized = sanitizePostgresUrl(raw);
+    expect(sanitized).toContain(
+      "postgresql://user:pa%20ss@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres",
+    );
+    expect(sanitized).not.toContain("psql");
+  });
+
+  it("parses assignments with spaces around the equals sign and env-file lines", () => {
+    const raw =
+      'DATABASE_URL = "postgresql://user:pass@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?schema=saarthi_calling"\nDIRECT_URL="postgresql://user:pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"';
+    expect(sanitizePostgresUrl(raw)).toBe(
+      "postgresql://user:pass@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?schema=saarthi_calling",
+    );
+  });
+
+  it("collapses repeated dots in a malformed hostname", () => {
+    const url = "postgresql://user:pass@aws-0..pooler.supabase.com:6543/postgres";
+    expect(sanitizePostgresUrl(url)).toBe(
+      "postgresql://user:pass@aws-0.pooler.supabase.com:6543/postgres",
+    );
+  });
+
+  it("explains why a URL was rejected without leaking secrets", () => {
+    const config = resolveDatabaseConfig({
+      DATABASE_URL: "postgresql://postgres:supersecret@<host>:6543/postgres",
+    });
+    expect(config.url).toBeNull();
+    expect(config.issues[0]).toContain("placeholder angle brackets");
+    expect(config.issues[0]).not.toContain("supersecret");
+  });
+
+  it("produces safe diagnostics without leaking credentials", () => {
+    const diag = diagnosePostgresUrl(
+      "postgresql://postgres:supersecret@<host>:6543/postgres?schema=saarthi_calling",
+    );
+    expect(diag.schemeFound).toBe("postgresql://");
+    expect(diag.atSignCount).toBe(1);
+    expect(diag.hasPlaceholderBrackets).toBe(true);
+    expect(diag.hostInvalidCodePoints).toEqual(["U+003C", "U+003E"]);
+    expect(JSON.stringify(diag)).not.toContain("supersecret");
   });
 });
