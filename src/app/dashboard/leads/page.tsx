@@ -95,6 +95,7 @@ export default function LeadsDialer() {
     setActiveCall({ id: lead.id, name: lead.name, phone: lead.phone });
     setCallSeconds(0);
     setCallLog([]);
+    dialNumber(lead.phone);
   };
 
   const endCall = (disposition: string) => {
@@ -353,13 +354,20 @@ function LeadRow({
   );
 }
 
+function dialNumber(phone: string) {
+  if (typeof window === "undefined") return;
+  const digits = phone.replace(/[^\d+]/g, "");
+  if (digits.replace(/\D/g, "").length < 3) return;
+  window.location.href = `tel:${digits}`;
+}
+
 function DialerDrawer({ onClose }: { onClose: () => void }) {
   const [number, setNumber] = React.useState("");
   const digits = number.replace(/\D/g, "");
 
   function placeCall() {
     if (digits.length < 10) return;
-    window.location.href = `tel:${number}`;
+    dialNumber(digits);
   }
 
   return (
