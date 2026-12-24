@@ -59,9 +59,8 @@ export default function DashboardProfilePage() {
           dailySummary,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
         if (data?.user) {
           if (typeof data.user.name === "string") setName(data.user.name);
           if (typeof data.user.phone === "string") setPhone(data.user.phone);
