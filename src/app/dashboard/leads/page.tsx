@@ -491,7 +491,7 @@ function AddLeadModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="bg-card p-6 rounded-2xl shadow-2xl border border-border w-full max-w-md animate-in fade-in zoom-in duration-300">
+      <div className="relative z-10 bg-card p-6 rounded-2xl shadow-2xl border border-border w-full max-w-md animate-in fade-in zoom-in duration-300">
         <h2 className="text-lg font-bold text-foreground mb-4">Add New Lead</h2>
         {error && (
           <p role="alert" className="mb-4 rounded-lg border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-700 dark:text-red-300">
