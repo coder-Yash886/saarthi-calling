@@ -25,9 +25,10 @@ const mockCallLogFindMany = vi.fn();
 const mockContactCreate = vi.fn();
 const mockQueryRaw = vi.fn();
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", () => {
+  const client = {
     $queryRaw: (...args: unknown[]) => mockQueryRaw(...args),
+    $transaction: async (cb: (tx: unknown) => Promise<unknown>) => cb(client),
     user: {
       findUnique: (...args: unknown[]) => mockUserFindUnique(...args),
       findFirst: (...args: unknown[]) => mockUserFindFirst(...args),
@@ -61,8 +62,9 @@ vi.mock("@/lib/prisma", () => ({
     contactInquiry: {
       create: (...args: unknown[]) => mockContactCreate(...args),
     },
-  },
-}));
+  };
+  return { prisma: client };
+});
 
 vi.mock("@/lib/mailer", () => ({
   sendEmail: vi.fn().mockResolvedValue({ sent: false, error: "mocked" }),
@@ -88,6 +90,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { hashPassword, verifyPassword, signSessionToken, verifySessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { resetRateLimiterForTests } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/mailer";
 import { generateGoogleAuthUrl, getGoogleOAuthConfig } from "@/lib/google-auth";
 import { generateNumericOtp, hashOtp } from "@/lib/otp";
@@ -213,19 +216,50 @@ describe("Google OAuth 2.0", () => {
     expect(res.headers.get("location")).toContain("/login?error=google_state_mismatch");
   });
 
-  it("GET /api/auth/google/callback exchanges code, creates user, sets session cookie", async () => {
+  it("GET /api/auth/google/callback rejects unknown user and signs in existing active user", async () => {
+    // Unknown user -> rejected (N01)
+    mockExchangeGoogleCode.mockResolvedValueOnce({
+      googleId: "google-sub-unknown",
+      email: "unknown@gmail.com",
+      name: "Unknown User",
+      emailVerified: true,
+    });
+    mockUserFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+
+    const unknownReq = new NextRequest(
+      "http://localhost:3000/api/auth/google/callback?code=valid-code&state=valid-state",
+      { headers: { cookie: `${GOOGLE_STATE_COOKIE}=valid-state` } },
+    );
+    const unknownRes = await googleCallbackGET(unknownReq);
+    expect(unknownRes.status).toBe(307);
+    expect(unknownRes.headers.get("location")).toBe("http://localhost:3000/login?error=account_not_found");
+    expect(mockUserCreate).not.toHaveBeenCalled();
+
+    // Existing active user -> signed in
     mockExchangeGoogleCode.mockResolvedValueOnce({
       googleId: "google-sub-999",
       email: "user@gmail.com",
       name: "Google User",
       emailVerified: true,
     });
-    mockUserFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-    mockUserCreate.mockResolvedValueOnce({
+    mockUserFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
       id: "usr_g1",
       name: "Google User",
       email: "user@gmail.com",
-      role: "Telecaller",
+      role: "TELECALLER",
+      isActive: true,
+      sessionVersion: 1,
+      emailVerified: true,
+      passwordHash: null,
+      avatar: "GU",
+    });
+    mockUserUpdate.mockResolvedValueOnce({
+      id: "usr_g1",
+      name: "Google User",
+      email: "user@gmail.com",
+      role: "TELECALLER",
+      isActive: true,
+      sessionVersion: 1,
       avatar: "GU",
     });
 
@@ -237,22 +271,33 @@ describe("Google OAuth 2.0", () => {
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("http://localhost:3000/dashboard");
     expect(res.cookies.get(SESSION_COOKIE_NAME)?.value).toBeTruthy();
-    expect(mockUserCreate).toHaveBeenCalledTimes(1);
   });
 
-  it("POST /api/auth/google verifies ID token and sets session cookie", async () => {
+  it("POST /api/auth/google verifies ID token for existing active user and sets session cookie", async () => {
     mockVerifyGoogleIdToken.mockResolvedValueOnce({
       googleId: "google-sub-777",
       email: "onetap@gmail.com",
       name: "OneTap User",
       emailVerified: true,
     });
-    mockUserFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-    mockUserCreate.mockResolvedValueOnce({
+    mockUserFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({
       id: "usr_g2",
       name: "OneTap User",
       email: "onetap@gmail.com",
-      role: "Telecaller",
+      role: "TELECALLER",
+      isActive: true,
+      sessionVersion: 1,
+      emailVerified: true,
+      passwordHash: null,
+      avatar: "OU",
+    });
+    mockUserUpdate.mockResolvedValueOnce({
+      id: "usr_g2",
+      name: "OneTap User",
+      email: "onetap@gmail.com",
+      role: "TELECALLER",
+      isActive: true,
+      sessionVersion: 1,
       avatar: "OU",
     });
 
@@ -271,27 +316,21 @@ describe("Google OAuth 2.0", () => {
 describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetRateLimiterForTests();
   });
 
-  it("GET /api/health returns database connected", async () => {
+  it("GET /api/health returns database connected without leaking config flags", async () => {
     mockQueryRaw.mockResolvedValueOnce([{ "?column?": 1 }]);
     const res = await healthGET();
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.ok).toBe(true);
     expect(data.database).toBe("connected");
+    expect(data.jwtConfigured).toBeUndefined();
+    expect(data.adminPasswordConfigured).toBeUndefined();
   });
 
-  it("POST /api/auth/signup creates a user and sets session cookie", async () => {
-    mockUserFindUnique.mockResolvedValueOnce(null);
-    mockUserCreate.mockResolvedValueOnce({
-      id: "usr_1",
-      name: "Riya Sharma",
-      email: "riya@example.com",
-      role: "Telecaller",
-      avatar: "RS",
-    });
-
+  it("POST /api/auth/signup is disabled (returns 403)", async () => {
     const req = new NextRequest("http://localhost:3000/api/auth/signup", {
       method: "POST",
       body: JSON.stringify({
@@ -301,8 +340,8 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
       }),
     });
     const res = await signupPOST(req);
-    expect(res.status).toBe(201);
-    expect(res.cookies.get(SESSION_COOKIE_NAME)?.value).toBeTruthy();
+    expect(res.status).toBe(403);
+    expect(mockUserCreate).not.toHaveBeenCalled();
   });
 
   it("POST /api/auth/login rejects wrong password and accepts valid password", async () => {
@@ -345,6 +384,15 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
     const sendData = await sendRes.json();
     expect(sendData.devOtp).toMatch(/^\d{6}$/);
 
+    mockUserFindFirst.mockResolvedValueOnce({
+      id: "usr_otp",
+      name: "User 3210",
+      email: "919876543210@phone.saarthi.local",
+      role: "TELECALLER",
+      isActive: true,
+      sessionVersion: 1,
+      avatar: "U3",
+    });
     mockOtpFindFirst.mockResolvedValueOnce({
       id: "otp_1",
       identifier: "+919876543210",
@@ -353,14 +401,6 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
       attempts: 0,
     });
     mockOtpUpdate.mockResolvedValueOnce({});
-    mockUserFindFirst.mockResolvedValueOnce(null);
-    mockUserCreate.mockResolvedValueOnce({
-      id: "usr_otp",
-      name: "User 3210",
-      email: "919876543210@phone.saarthi.local",
-      role: "Telecaller",
-      avatar: "U3",
-    });
 
     const verifyReq = new NextRequest("http://localhost:3000/api/auth/otp/verify", {
       method: "POST",
@@ -397,7 +437,7 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
     });
     const failRes = await otpSendPOST(failReq);
     expect(failRes.status).toBe(502);
-    expect((await failRes.json()).error).toContain("SMTP down");
+    expect((await failRes.json()).error).toBe("Unable to send OTP email right now. Please try again later.");
     expect(mockOtpUpdateMany).toHaveBeenCalledTimes(2);
   });
 
@@ -529,7 +569,12 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
     expect(createRes.status).toBe(201);
     expect(mockLeadCreate).toHaveBeenCalledTimes(2);
 
-    mockLeadFindFirst.mockResolvedValueOnce({ id: "lead_new", phone: "+91 99999 88888" });
+    mockLeadFindFirst.mockResolvedValueOnce({
+      id: "lead_new",
+      phone: "+91 99999 88888",
+      assignedUserId: "usr_1",
+      deletedAt: null,
+    });
     mockCallLogCreate.mockResolvedValueOnce({ id: "call_1", disposition: "interested" });
     mockLeadUpdate.mockResolvedValueOnce({});
     mockUserUpdate.mockResolvedValueOnce({});
@@ -574,17 +619,24 @@ describe("Auth, OTP, Leads, Calls & Health Endpoints", () => {
     expect(listRes.status).toBe(200);
     expect((await listRes.json()).followUps).toHaveLength(1);
 
-    mockLeadFindFirst.mockResolvedValueOnce({ id: "lead_1", name: "Rajesh", phone: "+91 99999 88888" });
-    mockFollowUpCreate.mockResolvedValueOnce({ id: "fu_new", code: "FU-999", status: "pending" });
+    const dueIso = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    mockLeadFindFirst.mockResolvedValueOnce({
+      id: "lead_1",
+      name: "Rajesh",
+      phone: "+919999988888",
+      assignedUserId: "usr_1",
+      deletedAt: null,
+    });
+    mockFollowUpCreate.mockResolvedValueOnce({ id: "fu_new", code: "FU-999", status: "pending", dueAtDt: new Date(dueIso) });
     const createRes = await followUpsPOST(
       new NextRequest("http://localhost:3000/api/followups", {
         method: "POST",
-        body: JSON.stringify({ leadId: "lead_1", type: "call", dueAt: "Today 5:00 PM" }),
+        body: JSON.stringify({ leadId: "lead_1", type: "call", dueAt: dueIso }),
       }),
     );
     expect(createRes.status).toBe(201);
 
-    mockFollowUpFindFirst.mockResolvedValueOnce({ id: "fu_new", code: "FU-999" });
+    mockFollowUpFindFirst.mockResolvedValueOnce({ id: "fu_new", code: "FU-999", userId: "usr_1" });
     mockFollowUpUpdate.mockResolvedValueOnce({ id: "fu_new", status: "done" });
     const patchRes = await followUpsPATCH(
       new NextRequest("http://localhost:3000/api/followups", {

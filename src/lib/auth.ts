@@ -13,6 +13,7 @@ export interface SessionPayload {
   email: string;
   name: string;
   role: string;
+  sessionVersion?: number;
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -31,6 +32,9 @@ export async function signSessionToken(
     email: payload.email,
     name: payload.name,
     role: payload.role,
+    ...(typeof payload.sessionVersion === "number"
+      ? { sv: payload.sessionVersion }
+      : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
@@ -49,7 +53,8 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
       sub: payload.sub,
       email: payload.email,
       name: typeof payload.name === "string" ? payload.name : "User",
-      role: typeof payload.role === "string" ? payload.role : "Telecaller",
+      role: typeof payload.role === "string" ? payload.role : "TELECALLER",
+      ...(typeof payload.sv === "number" ? { sessionVersion: payload.sv } : {}),
     };
   } catch {
     return null;
@@ -73,19 +78,21 @@ export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   return verifySessionToken(token);
 }
 
-export function getSessionTokenFromRequest(req: NextRequest): string | null {
-  return req.cookies.get(SESSION_COOKIE_NAME)?.value ?? null;
+export function getSessionTokenFromRequest(req?: NextRequest): string | null {
+  return req?.cookies?.get(SESSION_COOKIE_NAME)?.value ?? null;
 }
 
 async function findCurrentUser(session: SessionPayload | null) {
   if (!session) return null;
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: session.sub },
     select: {
       id: true,
       name: true,
       email: true,
       role: true,
+      isActive: true,
+      sessionVersion: true,
       phone: true,
       city: true,
       avatar: true,
@@ -97,6 +104,17 @@ async function findCurrentUser(session: SessionPayload | null) {
       createdAt: true,
     },
   });
+  if (!user || user.isActive === false) {
+    return null;
+  }
+  if (
+    typeof session.sessionVersion === "number" &&
+    typeof user.sessionVersion === "number" &&
+    user.sessionVersion !== session.sessionVersion
+  ) {
+    return null;
+  }
+  return user;
 }
 
 export async function getCurrentUser() {
@@ -108,8 +126,12 @@ export async function getCurrentUserFromToken(token: string | null) {
   return findCurrentUser(await verifySessionToken(token));
 }
 
-export async function getCurrentUserFromRequest(req: NextRequest) {
-  return getCurrentUserFromToken(getSessionTokenFromRequest(req));
+export async function getCurrentUserFromRequest(req?: NextRequest) {
+  const token = getSessionTokenFromRequest(req);
+  if (token) {
+    return getCurrentUserFromToken(token);
+  }
+  return getCurrentUser();
 }
 
 export function computeInitials(name: string): string {

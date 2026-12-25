@@ -33,6 +33,13 @@ export async function GET(req: NextRequest) {
   try {
     const profile = await exchangeGoogleCodeForProfile(code, origin);
 
+    // N03: Require verified email from Google
+    if (!profile.emailVerified) {
+      const res = NextResponse.redirect(new URL("/login?error=google_email_unverified", origin));
+      res.cookies.delete(GOOGLE_STATE_COOKIE);
+      return res;
+    }
+
     const existingByGoogle = await prisma.user.findUnique({
       where: { googleId: profile.googleId },
     });
@@ -40,33 +47,32 @@ export async function GET(req: NextRequest) {
       ? existingByGoogle
       : await prisma.user.findUnique({ where: { email: profile.email } });
 
-    const user = existingByEmail
-      ? await prisma.user.update({
-          where: { id: existingByEmail.id },
-          data: {
-            googleId: profile.googleId,
-            emailVerified: existingByEmail.emailVerified || profile.emailVerified,
-            name: existingByEmail.name || profile.name,
-            avatar: existingByEmail.avatar || computeInitials(profile.name),
-          },
-        })
-      : await prisma.user.create({
-          data: {
-            name: profile.name,
-            email: profile.email,
-            googleId: profile.googleId,
-            avatar: computeInitials(profile.name),
-            role: "Telecaller",
-            authProvider: "GOOGLE",
-            emailVerified: profile.emailVerified,
-          },
-        });
+    // N01 & N03: Only link/sign in existing admin-created active users
+    if (!existingByEmail || existingByEmail.isActive === false) {
+      const res = NextResponse.redirect(new URL("/login?error=account_not_found", origin));
+      res.cookies.delete(GOOGLE_STATE_COOKIE);
+      return res;
+    }
+
+    const shouldClearPassword = !existingByEmail.emailVerified && Boolean(existingByEmail.passwordHash);
+
+    const user = await prisma.user.update({
+      where: { id: existingByEmail.id },
+      data: {
+        googleId: profile.googleId,
+        emailVerified: true,
+        name: existingByEmail.name || profile.name,
+        avatar: existingByEmail.avatar || computeInitials(profile.name),
+        ...(shouldClearPassword ? { passwordHash: null } : {}),
+      },
+    });
 
     const token = await signSessionToken({
       sub: user.id,
       email: user.email,
       name: user.name,
       role: user.role,
+      sessionVersion: user.sessionVersion,
     });
 
     const res = NextResponse.redirect(new URL("/dashboard", origin));

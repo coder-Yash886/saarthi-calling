@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Search, Phone, X, MessageCircle } from "lucide-react";
+import { Search, Copy, ClipboardCheck, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDashboardSearch } from "@/components/layout/dashboard-layout";
@@ -34,12 +34,9 @@ export default function LeadsDialer() {
   const [toast, setToast] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
-  const [dialerOpen, setDialerOpen] = React.useState(false);
   const [addLeadOpen, setAddLeadOpen] = React.useState(false);
   const [selectedLeadId, setSelectedLeadId] = React.useState<string | null>(null);
-  const [activeCall, setActiveCall] = React.useState<{ id: string; name: string; phone: string } | null>(null);
-  const [callSeconds, setCallSeconds] = React.useState(0);
-  const [callLog, setCallLog] = React.useState<string[]>([]);
+  const [logCallLead, setLogCallLead] = React.useState<LeadRecord | null>(null);
 
   const [reloadToken, setReloadToken] = React.useState(0);
 
@@ -81,54 +78,10 @@ export default function LeadsDialer() {
 
   const selectedLead = leads.find((lead) => lead.id === selectedLeadId) ?? null;
 
-  React.useEffect(() => {
-    let t: NodeJS.Timeout | undefined;
-    if (activeCall) {
-      t = setInterval(() => setCallSeconds((s) => s + 1), 1000);
-    }
-    return () => {
-      if (t) clearInterval(t);
-    };
-  }, [activeCall]);
-
-  const startCall = (lead: LeadRecord) => {
-    setActiveCall({ id: lead.id, name: lead.name, phone: lead.phone });
-    setCallSeconds(0);
-    setCallLog([]);
-    dialNumber(lead.phone);
-  };
-
-  const endCall = (disposition: string) => {
-    const call = activeCall;
-    const seconds = callSeconds;
-    setCallLog([...callLog, `${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} — ${disposition}`]);
-    setActiveCall(null);
-    setCallSeconds(0);
-    if (!call) return;
-    void (async () => {
-      try {
-        const res = await fetch("/api/calls", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            leadId: call.id,
-            disposition,
-            durationSeconds: seconds,
-            notes: "",
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || "Failed to log call.");
-          return;
-        }
-        setToast(`Call with ${call.name} logged (${disposition}).`);
-        setTimeout(() => setToast(""), 3000);
-        setReloadToken((n) => n + 1);
-      } catch {
-        setError("Network error while logging call.");
-      }
-    })();
+  const copyPhone = (lead: LeadRecord) => {
+    void navigator.clipboard?.writeText(lead.phone);
+    setToast(`Copied ${lead.phone} for ${lead.name}`);
+    setTimeout(() => setToast(""), 2500);
   };
 
   const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}`;
@@ -137,14 +90,11 @@ export default function LeadsDialer() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">1-Tap Dialer &amp; Leads</h1>
-          <p className="text-muted-foreground">Manage leads and place calls with one tap.</p>
+          <h1 className="text-2xl font-bold text-foreground">Leads &amp; Call Logging</h1>
+          <p className="text-muted-foreground">Copy a lead&apos;s number, call from your phone, then log the outcome.</p>
         </div>
         <div className="flex items-center gap-3">
           <Button onClick={() => setAddLeadOpen(true)}>Add Lead</Button>
-          <Button variant="outline" onClick={() => setDialerOpen(true)}>
-            <Phone className="mr-2 h-4 w-4" /> Quick Dial
-          </Button>
         </div>
       </div>
 
@@ -174,7 +124,7 @@ export default function LeadsDialer() {
                 lead={lead}
                 active={selectedLeadId === lead.id}
                 onSelect={() => setSelectedLeadId(lead.id)}
-                onCall={() => startCall(lead)}
+                onCall={() => setLogCallLead(lead)}
                 waLink={waLink(lead.phone)}
               />
             ))}
@@ -215,8 +165,11 @@ export default function LeadsDialer() {
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => startCall(selectedLead)}>
-                    <Phone className="mr-2 h-4 w-4" /> Call
+                  <Button variant="outline" onClick={() => copyPhone(selectedLead)}>
+                    <Copy className="mr-2 h-4 w-4" /> Copy Number
+                  </Button>
+                  <Button onClick={() => setLogCallLead(selectedLead)}>
+                    <ClipboardCheck className="mr-2 h-4 w-4" /> Log Call Outcome
                   </Button>
                   <a href={waLink(selectedLead.phone)} target="_blank" rel="noopener noreferrer">
                     <Button variant="outline">
@@ -226,23 +179,22 @@ export default function LeadsDialer() {
                 </div>
               </div>
             ) : (
-              <p className="text-muted-foreground text-sm">Select a lead from the list to view details and call.</p>
+              <p className="text-muted-foreground text-sm">Select a lead from the list to view details and log a call.</p>
             )}
           </div>
         </div>
       </div>
 
-      {dialerOpen && (
-        <DialerDrawer onClose={() => setDialerOpen(false)} />
-      )}
-
-      {activeCall && (
-        <ActiveCallDrawer
-          call={activeCall}
-          seconds={callSeconds}
-          onEnd={endCall}
-          log={callLog}
-          waLink={waLink(activeCall.phone)}
+      {logCallLead && (
+        <LogCallOutcomeModal
+          lead={logCallLead}
+          onClose={() => setLogCallLead(null)}
+          onLogged={(msg) => {
+            setLogCallLead(null);
+            setToast(msg);
+            setTimeout(() => setToast(""), 3500);
+            setReloadToken((n) => n + 1);
+          }}
         />
       )}
 
@@ -343,8 +295,8 @@ function LeadRow({
         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${statusColors[lead.status] || statusColors.new}`}>
           {statusLabels[lead.status] || lead.status}
         </span>
-        <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); onCall(); }} className="h-8 w-8 p-0" aria-label={`Call ${lead.name}`}>
-          <Phone className="h-4 w-4" />
+        <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); onCall(); }} className="h-8 w-8 p-0" aria-label={`Log call for ${lead.name}`} title="Log call outcome">
+          <ClipboardCheck className="h-4 w-4" />
         </Button>
         <a href={waLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="p-1.5 text-muted-foreground hover:text-accent transition-colors" title="WhatsApp">
           <MessageCircle className="h-4 w-4" />
@@ -354,105 +306,143 @@ function LeadRow({
   );
 }
 
-function dialNumber(phone: string) {
-  if (typeof window === "undefined") return;
-  const digits = phone.replace(/[^\d+]/g, "");
-  if (digits.replace(/\D/g, "").length < 3) return;
-  window.location.href = `tel:${digits}`;
-}
+function LogCallOutcomeModal({
+  lead,
+  onClose,
+  onLogged,
+}: {
+  lead: LeadRecord;
+  onClose: () => void;
+  onLogged: (message: string) => void;
+}) {
+  const [disposition, setDisposition] = React.useState("interested");
+  const [durationMinutes, setDurationMinutes] = React.useState("");
+  const [notes, setNotes] = React.useState("");
+  const [nextFollowUp, setNextFollowUp] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [idempotencyKey] = React.useState(() =>
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random()}`,
+  );
 
-function DialerDrawer({ onClose }: { onClose: () => void }) {
-  const [number, setNumber] = React.useState("");
-  const digits = number.replace(/\D/g, "");
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    const durationSeconds = durationMinutes.trim()
+      ? Math.max(0, Math.round(Number(durationMinutes) * 60))
+      : 0;
 
-  function placeCall() {
-    if (digits.length < 10) return;
-    dialNumber(digits);
+    try {
+      const res = await fetch("/api/calls", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify({
+          leadId: lead.id,
+          disposition,
+          durationSeconds,
+          notes: notes.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to log call outcome.");
+        return;
+      }
+
+      if (nextFollowUp.trim()) {
+        await fetch("/api/followups", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            leadId: lead.id,
+            type: "call",
+            dueAt: nextFollowUp,
+            template: notes.trim() || undefined,
+          }),
+        });
+      }
+
+      onLogged(`Call with ${lead.name} logged (${disposition}).`);
+    } catch {
+      setError("Network error while logging call.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="bg-card w-full max-w-md p-6 rounded-t-2xl shadow-2xl border-t border-border animate-in slide-in-from-bottom duration-300">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-bold text-foreground">Quick Dial</h2>
-          <button onClick={onClose} className="p-2 text-muted-foreground hover:bg-accent rounded-lg"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="space-y-3">
-          <input
-            value={number}
-            onChange={(e) => setNumber(e.target.value.replace(/[^\d+]/g, ""))}
-            placeholder="+91 XXXXX XXXXX"
-            className="w-full px-4 py-3 rounded-xl border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-accent text-lg font-mono"
-            maxLength={15}
-          />
-          <div className="grid grid-cols-3 gap-2">
-            {["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].map((key) => (
-              <button
-                key={key}
-                onClick={() => setNumber(number + key)}
-                className="h-12 rounded-xl border border-border/50 bg-background flex items-center justify-center text-sm font-medium"
-              >
-                {key}
-              </button>
-            ))}
+      <div className="relative bg-card p-6 rounded-2xl shadow-2xl border border-border w-full max-w-md">
+        <h2 className="text-lg font-bold text-foreground mb-1">Log Call Outcome</h2>
+        <p className="text-xs text-muted-foreground mb-4">{lead.name} · {lead.phone}</p>
+        {error && (
+          <p role="alert" className="mb-4 rounded-lg border border-red-300 dark:border-red-400/40 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-700 dark:text-red-300">
+            {error}
+          </p>
+        )}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Outcome *</label>
+            <select
+              value={disposition}
+              onChange={(e) => setDisposition(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="interested">Interested</option>
+              <option value="callback-requested">Callback Requested</option>
+              <option value="site-visit-scheduled">Site Visit Scheduled</option>
+              <option value="negotiation">Negotiation</option>
+              <option value="closed-won">Closed Won</option>
+              <option value="closed-lost">Closed Lost</option>
+              <option value="busy">Busy</option>
+              <option value="no-answer">No Answer</option>
+              <option value="not-reachable">Not Reachable</option>
+              <option value="voicemail">Voicemail</option>
+            </select>
           </div>
-          <div className="mt-4 flex justify-end">
-            <Button disabled={digits.length < 10} onClick={placeCall} className="w-full">Call</Button>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Duration (minutes, optional)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(e.target.value)}
+              placeholder="e.g. 2.5"
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+            />
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ActiveCallDrawer({ call, seconds, onEnd, log, waLink }: { call: { id: string; name: string; phone: string }; seconds: number; onEnd: (d: string) => void; log: string[]; waLink: string }) {
-  const formatTime = (s: number) => {
-    const m = Math.floor(s / 60).toString().padStart(2, "0");
-    const sec = (s % 60).toString().padStart(2, "0");
-    return `${m}:${sec}`;
-  };
-  return (
-    <div className="fixed inset-0 z-50 flex items-end">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => onEnd("missed")} />
-      <div className="bg-card w-full max-w-md p-6 rounded-t-2xl shadow-2xl border-t border-border animate-in slide-in-from-bottom duration-300">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-foreground">Call in Progress</h2>
-        </div>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Contact</span>
-            <span className="font-medium text-foreground">{call.name}</span>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Key points from the call..."
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+            />
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Number</span>
-            <span className="text-sm font-mono text-foreground">{call.phone}</span>
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Next Follow-Up (optional)</label>
+            <input
+              type="datetime-local"
+              value={nextFollowUp}
+              onChange={(e) => setNextFollowUp(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+            />
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Duration</span>
-            <span className="text-xl font-mono font-bold text-primary">{formatTime(seconds)}</span>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save Call Log"}</Button>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <Button size="sm" variant="outline" onClick={() => onEnd("interested")} className="w-full">Interested</Button>
-            <Button size="sm" variant="outline" onClick={() => onEnd("callback")} className="w-full">Call Back</Button>
-            <Button size="sm" variant="outline" onClick={() => onEnd("not-reachable")} className="w-full">Not Reachable</Button>
-          </div>
-          <div className="mt-3 flex items-center gap-2">
-            <a href={waLink} target="_blank" rel="noopener noreferrer" className="flex-1 bg-accent text-accent-foreground text-center py-2 rounded-lg text-sm font-bold hover:bg-accent/90 transition-colors">
-              WhatsApp Follow-Up
-            </a>
-            <button onClick={() => onEnd("callback")} className="p-2 text-muted-foreground hover:bg-accent rounded-lg">Log Note</button>
-          </div>
-          <div className="mt-2 space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">Call Log</p>
-            {log.map((entry, i) => (
-              <div key={i} className="text-xs text-muted-foreground truncate">{entry}</div>
-            ))}
-          </div>
-        </div>
-        <div className="mt-6 flex justify-end">
-          <Button variant="destructive" onClick={() => onEnd("ended")} className="w-full">End Call</Button>
-        </div>
+        </form>
       </div>
     </div>
   );

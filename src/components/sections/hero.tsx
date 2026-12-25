@@ -155,7 +155,7 @@ export function Hero() {
               </span>
             </h1>
             <p className="mt-6 text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Close more deals with click-to-call dialing, automated WhatsApp follow-ups,
+              Close more deals with structured call logging, instant WhatsApp links,
               and a visual deal pipeline — built for telecallers, agents, and field teams.
             </p>
             <div className="mt-10 flex justify-center lg:justify-start">

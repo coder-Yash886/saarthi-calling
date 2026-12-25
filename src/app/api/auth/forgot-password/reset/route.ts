@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalizeIdentifier, verifyOtpForIdentifier } from "@/lib/otp";
 import { hashPassword } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { validateCsrf } from "@/lib/csrf";
 
 export async function POST(req: NextRequest) {
+  const csrfError = validateCsrf(req);
+  if (csrfError) return csrfError;
+
   try {
     const body = await req.json();
     const identifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
@@ -20,7 +25,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const ip = getClientIp(req);
     const normalized = normalizeIdentifier(identifier);
+    const rl = checkRateLimit(`reset-confirm:${ip}:${normalized}`, 5, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return rateLimitResponse("Too many reset attempts. Please try again later.", rl.retryAfterSeconds);
+    }
+
     const isEmail = normalized.includes("@");
     const user = await prisma.user.findFirst({
       where: isEmail
@@ -28,8 +39,8 @@ export async function POST(req: NextRequest) {
         : { OR: [{ phone: normalized }, { phone: identifier }] },
     });
 
-    if (!user) {
-      return NextResponse.json({ error: "No account found for this identifier." }, { status: 404 });
+    if (!user || user.isActive === false) {
+      return NextResponse.json({ error: "Invalid or expired verification code." }, { status: 400 });
     }
 
     const result = await verifyOtpForIdentifier(identifier, otp, "PASSWORD_RESET", true);
@@ -38,9 +49,13 @@ export async function POST(req: NextRequest) {
     }
 
     const passwordHash = await hashPassword(newPassword);
+    // N08: Bump sessionVersion on password reset to revoke existing sessions
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash },
+      data: {
+        passwordHash,
+        sessionVersion: { increment: 1 },
+      },
     });
 
     return NextResponse.json({ ok: true });

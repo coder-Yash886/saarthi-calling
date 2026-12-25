@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { createOtpForIdentifier, invalidateActiveOtps, normalizeIdentifier } from "@/lib/otp";
 import { sendEmail } from "@/lib/mailer";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { validateCsrf } from "@/lib/csrf";
 
 export async function POST(req: NextRequest) {
+  const csrfError = validateCsrf(req);
+  if (csrfError) return csrfError;
+
   try {
     const body = await req.json();
     const identifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
@@ -25,17 +30,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const ip = getClientIp(req);
     const lookupIdentifier = normalizeIdentifier(identifier);
+    const ipLimit = checkRateLimit(`reset-send:ip:${ip}`, 10, 10 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      return rateLimitResponse("Too many reset requests. Please try again later.", ipLimit.retryAfterSeconds);
+    }
+    const idLimit = checkRateLimit(`reset-send:id:${lookupIdentifier}`, 3, 10 * 60 * 1000);
+    if (!idLimit.allowed) {
+      return rateLimitResponse("Too many reset requests for this account. Please wait 10 minutes.", idLimit.retryAfterSeconds);
+    }
+
     const account = await prisma.user.findFirst({
       where: isEmail
         ? { email: lookupIdentifier }
         : { OR: [{ phone: lookupIdentifier }, { phone: identifier }] },
     });
-    if (!account) {
-      return NextResponse.json(
-        { error: "No account found for this email or mobile number." },
-        { status: 404 },
-      );
+
+    // N12: Same response whether account exists or not (no enumeration)
+    if (!account || account.isActive === false) {
+      return NextResponse.json({
+        ok: true,
+        delivery: isEmail ? "email" : "preview",
+        message: "If an active account matches this email, a 6-digit verification code has been sent.",
+      });
     }
 
     const { code, identifier: normalized } = await createOtpForIdentifier(
@@ -55,7 +73,7 @@ export async function POST(req: NextRequest) {
         await invalidateActiveOtps(normalized, "PASSWORD_RESET");
         console.error("Password reset email send failed:", mailResult.error);
         return NextResponse.json(
-          { error: `Failed to send reset email: ${mailResult.error || "SMTP error"}` },
+          { error: "Unable to send reset email right now. Please try again later." },
           { status: 502 },
         );
       }
@@ -67,7 +85,7 @@ export async function POST(req: NextRequest) {
       delivery,
       message:
         delivery === "email"
-          ? "6-digit verification code sent to your email."
+          ? "If an active account matches this email, a 6-digit verification code has been sent."
           : "6-digit verification code generated (SMS/dev preview mode).",
       ...(process.env.NODE_ENV !== "production" && delivery !== "email" ? { devOtp: code } : {}),
     });

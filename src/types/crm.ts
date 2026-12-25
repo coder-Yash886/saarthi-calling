@@ -26,6 +26,9 @@ export interface FollowUpRecord {
   phone: string;
   type: string;
   dueAt: string;
+  dueAtIso?: string | null;
+  needsDate?: boolean;
+  bucket?: "done" | "overdue" | "today" | "upcoming" | "needs_date";
   status: string;
   template?: string | null;
   createdAt?: string;
@@ -37,6 +40,7 @@ export interface TeamMemberRecord {
   role: string;
   calls: number;
   connects: number;
+  connectRate?: number;
   conversion: number;
   avatar: string | null;
 }
