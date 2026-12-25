@@ -448,9 +448,9 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          New to Saarthi Calling?{" "}
-          <Link href="/signup" className="text-[#0D9488] dark:text-sky-300 font-bold hover:underline">
-            Create your account
+          Need an account?{" "}
+          <Link href="/contact" className="text-[#0D9488] dark:text-sky-300 font-bold hover:underline">
+            Contact your administrator
           </Link>
         </p>
       </div>

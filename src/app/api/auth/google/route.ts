@@ -12,6 +12,7 @@ import {
   signSessionToken,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export const GOOGLE_STATE_COOKIE = "sc_google_state";
 
@@ -38,6 +39,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`google-token:${ip}`, 10, 60 * 1000);
+  if (!rl.allowed) {
+    return rateLimitResponse("Too many login attempts. Please wait a minute.", rl.retryAfterSeconds);
+  }
+
   try {
     const body = await req.json();
     const credential = typeof body.credential === "string" ? body.credential : "";
@@ -47,6 +54,14 @@ export async function POST(req: NextRequest) {
 
     const profile = await verifyGoogleIdToken(credential, req.nextUrl.origin);
 
+    // N03: Require verified email from Google
+    if (!profile.emailVerified) {
+      return NextResponse.json(
+        { error: "Your Google email address must be verified to sign in." },
+        { status: 403 },
+      );
+    }
+
     const existingByGoogle = await prisma.user.findUnique({
       where: { googleId: profile.googleId },
     });
@@ -54,33 +69,35 @@ export async function POST(req: NextRequest) {
       ? existingByGoogle
       : await prisma.user.findUnique({ where: { email: profile.email } });
 
-    const user = existingByEmail
-      ? await prisma.user.update({
-          where: { id: existingByEmail.id },
-          data: {
-            googleId: profile.googleId,
-            emailVerified: existingByEmail.emailVerified || profile.emailVerified,
-            name: existingByEmail.name || profile.name,
-            avatar: existingByEmail.avatar || computeInitials(profile.name),
-          },
-        })
-      : await prisma.user.create({
-          data: {
-            name: profile.name,
-            email: profile.email,
-            googleId: profile.googleId,
-            avatar: computeInitials(profile.name),
-            role: "Telecaller",
-            authProvider: "GOOGLE",
-            emailVerified: profile.emailVerified,
-          },
-        });
+    // N01 & N03: Only link/sign in existing admin-created active users
+    if (!existingByEmail || existingByEmail.isActive === false) {
+      return NextResponse.json(
+        { error: "Account not found or inactive. Contact your administrator." },
+        { status: 403 },
+      );
+    }
+
+    // N03: If the pre-existing account was never email-verified, clear any passwordHash
+    // so a pre-created unverified password cannot be used to hijack the account.
+    const shouldClearPassword = !existingByEmail.emailVerified && Boolean(existingByEmail.passwordHash);
+
+    const user = await prisma.user.update({
+      where: { id: existingByEmail.id },
+      data: {
+        googleId: profile.googleId,
+        emailVerified: true,
+        name: existingByEmail.name || profile.name,
+        avatar: existingByEmail.avatar || computeInitials(profile.name),
+        ...(shouldClearPassword ? { passwordHash: null } : {}),
+      },
+    });
 
     const token = await signSessionToken({
       sub: user.id,
       email: user.email,
       name: user.name,
       role: user.role,
+      sessionVersion: user.sessionVersion,
     });
 
     const res = NextResponse.json({

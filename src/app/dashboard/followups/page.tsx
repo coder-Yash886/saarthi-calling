@@ -51,11 +51,10 @@ export default function FollowUps() {
   }, [reloadToken]);
 
   const filtered = followUps.filter((fu) => {
-    if (fu.status === "done") return false;
-    if (tab === "overdue") return fu.status === "overdue";
-    const isToday = fu.dueAt.toLowerCase().includes("today");
-    if (tab === "today") return fu.status === "pending" && isToday;
-    return fu.status === "pending" && !isToday;
+    if (fu.status === "done" || fu.bucket === "done") return false;
+    if (tab === "overdue") return fu.bucket === "overdue" || fu.status === "overdue";
+    if (tab === "today") return fu.bucket === "today";
+    return fu.bucket === "upcoming" || fu.bucket === "needs_date";
   });
 
   async function toggleDone(fu: FollowUpRecord) {
@@ -143,11 +142,13 @@ export default function FollowUps() {
                 <td className="px-6 py-4 text-sm font-medium text-foreground">{fu.dueAt}</td>
                 <td className="px-6 py-4">
                   <span className={`px-2 py-1 rounded text-[10px] font-bold ${
-                    fu.status === "overdue"
+                    fu.bucket === "overdue" || fu.status === "overdue"
                       ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
-                      : "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
+                      : fu.bucket === "needs_date"
+                        ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                        : "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
                   }`}>
-                    {fu.status}
+                    {fu.bucket === "overdue" ? "overdue" : fu.bucket === "needs_date" ? "needs date" : fu.status}
                   </span>
                 </td>
                 <td className="px-6 py-4 text-right">
@@ -200,14 +201,17 @@ function LogFollowUpModal({
 }) {
   const [leadId, setLeadId] = React.useState(leads[0]?.id ?? "");
   const [type, setType] = React.useState("call");
-  const [dueAt, setDueAt] = React.useState("Tomorrow 10:00 AM");
+  const [dueAt, setDueAt] = React.useState(() => {
+    const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T10:00`;
+  });
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!leadId) {
-      setError("Please select a lead.");
+    if (!leadId || !dueAt) {
+      setError("Please select a lead and due date/time.");
       return;
     }
     setSaving(true);
@@ -216,7 +220,7 @@ function LogFollowUpModal({
       const res = await fetch("/api/followups", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId, type, dueAt: dueAt.trim() || "Tomorrow 10:00 AM" }),
+        body: JSON.stringify({ leadId, type, dueAt }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -273,11 +277,12 @@ function LogFollowUpModal({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Due</label>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Due Date &amp; Time</label>
             <input
+              type="datetime-local"
+              required
               value={dueAt}
               onChange={(e) => setDueAt(e.target.value)}
-              placeholder="e.g. Today 4:00 PM"
               className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>

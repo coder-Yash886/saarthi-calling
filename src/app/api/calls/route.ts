@@ -1,23 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, getCurrentUserFromToken, getSessionTokenFromRequest } from "@/lib/auth";
+import { getCurrentUserFromRequest } from "@/lib/auth";
+import { canAccessLead, isManagerOrAdmin } from "@/lib/rbac";
+import { validateCsrf } from "@/lib/csrf";
+import { getDispositionMeta } from "@/lib/crm-enums";
+import { formatIstDateTime } from "@/lib/ist-date";
+import { sanitizeText } from "@/lib/phone";
+import { parsePagination } from "@/lib/audit";
 
 export async function GET(req: NextRequest) {
-  const token = getSessionTokenFromRequest(req);
   try {
-    const user = await getCurrentUserFromToken(token);
+    const user = await getCurrentUserFromRequest(req);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const calls = await prisma.callLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 50,
-      include: {
-        lead: { select: { id: true, code: true, name: true, phone: true } },
-      },
+    const { page, limit, skip } = parsePagination(req.nextUrl.searchParams);
+    const where = isManagerOrAdmin(user) ? undefined : { userId: user.id };
+
+    const [calls, total] = await Promise.all([
+      prisma.callLog.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+        include: {
+          lead: { select: { id: true, code: true, name: true, phone: true } },
+        },
+      }),
+      typeof prisma.callLog.count === "function"
+        ? prisma.callLog.count({ where })
+        : Promise.resolve(0),
+    ]);
+
+    const effectiveTotal = total || calls.length;
+    return NextResponse.json({
+      calls,
+      total: effectiveTotal,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(effectiveTotal / limit)),
     });
-    return NextResponse.json({ calls });
   } catch (err) {
     console.error("GET /api/calls error:", err);
     return NextResponse.json({ error: "Failed to fetch call logs." }, { status: 500 });
@@ -25,8 +48,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrfError = validateCsrf(req);
+  if (csrfError) return csrfError;
+
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUserFromRequest(req);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -35,9 +61,13 @@ export async function POST(req: NextRequest) {
     const leadIdOrCode = typeof body.leadId === "string" ? body.leadId.trim() : "";
     const disposition = typeof body.disposition === "string" ? body.disposition.trim() : "";
     const durationSeconds = Number.isFinite(Number(body.durationSeconds))
-      ? Math.max(0, Number(body.durationSeconds))
+      ? Math.max(0, Math.round(Number(body.durationSeconds)))
       : 0;
-    const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+    const notes = sanitizeText(body.notes, 2000);
+    const idempotencyKeyRaw =
+      req.headers.get("idempotency-key") ||
+      (typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "");
+    const idempotencyKey = idempotencyKeyRaw ? idempotencyKeyRaw.slice(0, 128) : null;
 
     if (!leadIdOrCode || !disposition) {
       return NextResponse.json(
@@ -46,41 +76,69 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const meta = getDispositionMeta(disposition);
+    if (!meta) {
+      return NextResponse.json(
+        { error: "Invalid call disposition." },
+        { status: 400 },
+      );
+    }
+
+    if (idempotencyKey) {
+      const existingCall = await prisma.callLog.findUnique({
+        where: { idempotencyKey },
+      });
+      if (existingCall) {
+        return NextResponse.json({ callLog: existingCall, duplicate: true }, { status: 200 });
+      }
+    }
+
     const lead = await prisma.lead.findFirst({
-      where: { OR: [{ id: leadIdOrCode }, { code: leadIdOrCode }] },
+      where: { OR: [{ id: leadIdOrCode }, { code: leadIdOrCode }], deletedAt: null },
     });
     if (!lead) {
       return NextResponse.json({ error: "Lead not found." }, { status: 404 });
     }
+    if (!canAccessLead(user, lead)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
-    const callLog = await prisma.callLog.create({
-      data: {
-        leadId: lead.id,
-        userId: user.id,
-        phone: lead.phone,
-        durationSeconds,
-        disposition,
-        notes,
-      },
-    });
+    const now = new Date();
+    const formattedNow = formatIstDateTime(now);
 
-    await prisma.lead.update({
-      where: { id: lead.id },
-      data: {
-        disposition,
-        lastContact: "Just now",
-        ...(disposition === "closed-won" ? { status: "closed-won" } : {}),
-        ...(disposition === "site-visit-scheduled" ? { status: "site-visit" } : {}),
-        ...(disposition === "not-reachable" ? { status: "not-reachable" } : {}),
-      },
-    });
+    const callLog = await prisma.$transaction(async (tx) => {
+      const created = await tx.callLog.create({
+        data: {
+          leadId: lead.id,
+          userId: user.id,
+          phone: lead.phone,
+          durationSeconds,
+          disposition,
+          connected: meta.connected,
+          idempotencyKey,
+          notes,
+        },
+      });
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        calls: { increment: 1 },
-        ...(disposition !== "not-reachable" ? { connects: { increment: 1 } } : {}),
-      },
+      await tx.lead.update({
+        where: { id: lead.id },
+        data: {
+          disposition,
+          lastContact: formattedNow,
+          lastContactAt: now,
+          ...(meta.leadStatus ? { status: meta.leadStatus } : {}),
+        },
+      });
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          calls: { increment: 1 },
+          ...(meta.connected ? { connects: { increment: 1 } } : {}),
+        },
+      });
+
+      return created;
     });
 
     return NextResponse.json({ callLog }, { status: 201 });

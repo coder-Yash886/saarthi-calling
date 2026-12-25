@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { OtpPurpose } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { normalizePhone } from "@/lib/phone";
 
 const OTP_TTL_MINUTES = 10;
 const MAX_OTP_ATTEMPTS = 5;
@@ -17,7 +18,8 @@ export function hashOtp(code: string): string {
 
 export function normalizeIdentifier(identifier: string): string {
   const trimmed = identifier.trim();
-  return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed.replace(/[\s-]+/g, "");
+  if (trimmed.includes("@")) return trimmed.toLowerCase();
+  return normalizePhone(trimmed) ?? trimmed.replace(/[\s-]+/g, "");
 }
 
 export async function invalidateActiveOtps(

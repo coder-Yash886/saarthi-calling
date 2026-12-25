@@ -161,7 +161,7 @@ export default function DashboardOverview() {
         <div className="flex items-center gap-3">
           <Link href="/dashboard/leads">
             <Button variant="outline">
-              <Phone className="mr-2 h-4 w-4" /> New Call
+              <Phone className="mr-2 h-4 w-4" /> Log Call
             </Button>
           </Link>
           <Button onClick={() => setAddLeadOpen(true)} className="shadow-lg shadow-accent/25">

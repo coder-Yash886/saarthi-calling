@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyOtpForIdentifier, normalizeIdentifier } from "@/lib/otp";
 import { prisma } from "@/lib/prisma";
 import {
-  computeInitials,
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from "@/lib/auth";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { validateCsrf } from "@/lib/csrf";
 
 export async function POST(req: NextRequest) {
+  const csrfError = validateCsrf(req);
+  if (csrfError) return csrfError;
+
   try {
     const body = await req.json();
     const identifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
@@ -21,33 +25,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await verifyOtpForIdentifier(identifier, otp, "LOGIN", true);
-    if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 401 });
+    const ip = getClientIp(req);
+    const normalized = normalizeIdentifier(identifier);
+    const rl = checkRateLimit(`otp-verify:${ip}:${normalized}`, 5, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return rateLimitResponse(
+        "Too many OTP verification attempts. Please try again later.",
+        rl.retryAfterSeconds,
+      );
     }
 
-    const normalized = normalizeIdentifier(identifier);
     const isEmail = normalized.includes("@");
     const phoneEmailDomain = process.env.PHONE_EMAIL_DOMAIN?.trim() || "phone.saarthi.local";
     const email = isEmail ? normalized : `${normalized.replace(/[^0-9]/g, "")}@${phoneEmailDomain}`;
 
-    let user = await prisma.user.findFirst({
+    // N01: OTP only signs in existing active users; never auto-creates accounts.
+    const user = await prisma.user.findFirst({
       where: isEmail ? { email: normalized } : { OR: [{ phone: normalized }, { email }] },
     });
 
-    if (!user) {
-      const displayName = isEmail ? normalized.split("@")[0] : `User ${normalized.slice(-4)}`;
-      user = await prisma.user.create({
-        data: {
-          name: displayName,
-          email,
-          phone: isEmail ? null : normalized,
-          avatar: computeInitials(displayName),
-          role: "Telecaller",
-          authProvider: "OTP",
-          emailVerified: isEmail,
-        },
-      });
+    if (!user || user.isActive === false) {
+      return NextResponse.json(
+        { error: "Account not found or inactive. Contact your administrator." },
+        { status: 401 },
+      );
+    }
+
+    const result = await verifyOtpForIdentifier(identifier, otp, "LOGIN", true);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: 401 });
     }
 
     const token = await signSessionToken({
@@ -55,6 +61,7 @@ export async function POST(req: NextRequest) {
       email: user.email,
       name: user.name,
       role: user.role,
+      sessionVersion: user.sessionVersion,
     });
 
     const res = NextResponse.json({

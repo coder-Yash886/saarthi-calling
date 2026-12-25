@@ -10,7 +10,9 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "tsx prisma/seed.ts"
+    "prisma:seed": "tsx prisma/seed-admin.ts",
+    "prisma:seed:admin": "tsx prisma/seed-admin.ts",
+    "prisma:seed:demo": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

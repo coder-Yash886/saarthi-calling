@@ -9,6 +9,7 @@ import {
   Home,
   Briefcase,
   BarChart3,
+  ShieldCheck,
   LogOut,
 } from "lucide-react";
 import { LogoBadge } from "./logo-badge";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard Overview", icon: Home },
-  { href: "/dashboard/leads", label: "1-Tap Dialer & Leads", icon: Phone },
+  { href: "/dashboard/leads", label: "Leads & Calls", icon: Phone },
   { href: "/dashboard/followups", label: "Follow-Ups", icon: Clock },
   { href: "/dashboard/visits", label: "Meetings / Visits", icon: Briefcase },
   { href: "/dashboard/pipeline", label: "Deals Pipeline", icon: KanbanIcon },
@@ -53,6 +54,7 @@ interface DashboardSidebarProps {
 interface SidebarUser {
   name: string;
   email: string;
+  role?: string;
   avatar?: string | null;
 }
 
@@ -72,6 +74,7 @@ export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: Dashboar
           setUser({
             name: data.user.name || "User",
             email: data.user.email || "",
+            role: data.user.role || "TELECALLER",
             avatar: data.user.avatar || null,
           });
         })
@@ -145,7 +148,12 @@ export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: Dashboar
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {[
+            ...navItems,
+            ...(user?.role?.toUpperCase() === "ADMIN"
+              ? [{ href: "/dashboard/admin", label: "Manage Users", icon: ShieldCheck }]
+              : []),
+          ].map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (

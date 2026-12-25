@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Briefcase, Clock, MapPin, Phone } from "lucide-react";
+import { Briefcase, Clock, Copy, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FollowUpRecord, LeadRecord } from "@/types/crm";
 
@@ -122,9 +122,19 @@ export default function VisitsPage() {
                       }`}>
                         {fu.status}
                       </span>
-                      <a href={`tel:${fu.phone.replace(/[^\d+]/g, "")}`} className="rounded-lg border border-input p-2 text-muted-foreground hover:text-foreground" aria-label={`Call ${fu.leadName}`}>
-                        <Phone className="h-4 w-4" />
-                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(fu.phone);
+                          setToast(`Copied ${fu.phone}`);
+                          setTimeout(() => setToast(""), 2000);
+                        }}
+                        className="rounded-lg border border-input p-2 text-muted-foreground hover:text-foreground"
+                        aria-label={`Copy ${fu.leadName} phone`}
+                        title="Copy number"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
                       <Button size="sm" variant="outline" onClick={() => { void markDone(fu); }}>
                         Mark Done
                       </Button>
@@ -149,9 +159,19 @@ export default function VisitsPage() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <a href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`} className="rounded-lg border border-input p-2 text-muted-foreground hover:text-foreground" aria-label={`Call ${lead.name}`}>
-                        <Phone className="h-4 w-4" />
-                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(lead.phone);
+                          setToast(`Copied ${lead.phone}`);
+                          setTimeout(() => setToast(""), 2000);
+                        }}
+                        className="rounded-lg border border-input p-2 text-muted-foreground hover:text-foreground"
+                        aria-label={`Copy ${lead.name} phone`}
+                        title="Copy number"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
                       <Button size="sm" variant="outline" onClick={() => { setModalOpen(true); }}>
                         Schedule Follow-Up
                       </Button>
@@ -229,15 +249,18 @@ function ScheduleVisitModal({
   onCreated: (leadName: string) => void;
 }) {
   const [leadId, setLeadId] = React.useState(leads[0]?.id ?? "");
-  const [dueAt, setDueAt] = React.useState("Tomorrow 11:00 AM");
+  const [dueAt, setDueAt] = React.useState(() => {
+    const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T11:00`;
+  });
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!leadId) {
-      setError("Please select a lead.");
+    if (!leadId || !dueAt) {
+      setError("Please select a lead and date/time.");
       return;
     }
     setSaving(true);
@@ -249,7 +272,7 @@ function ScheduleVisitModal({
         body: JSON.stringify({
           leadId,
           type: "visit",
-          dueAt: dueAt.trim() || "Tomorrow 11:00 AM",
+          dueAt,
           template: notes.trim() || undefined,
         }),
       });
@@ -301,9 +324,10 @@ function ScheduleVisitModal({
             <label htmlFor="visit-due" className="block text-xs font-medium text-muted-foreground mb-1">When</label>
             <input
               id="visit-due"
+              type="datetime-local"
+              required
               value={dueAt}
               onChange={(e) => setDueAt(e.target.value)}
-              placeholder="e.g. Tomorrow 11:00 AM"
               className="w-full px-3 py-2 rounded-lg border border-input bg-background focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
