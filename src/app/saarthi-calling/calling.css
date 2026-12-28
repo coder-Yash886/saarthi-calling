@@ -125,7 +125,16 @@ html[data-ks-theme="dark"] .ks-landing.calling {
   .calling .sc-hero h1 {font-size:6vw}
 }
 .calling .ks-clean-nav a {font-weight:600;padding:11px 15px;font-size:14px;color:var(--copy);border-radius:10px}
-.calling .ks-clean-nav a:hover {background:var(--paper);color:var(--accent)}
+.calling .ks-clean-nav a {position:relative}
+.calling .ks-clean-nav a::after {
+  content:"";position:absolute;inset: auto 15px 6px;height:2px;border-radius:2px;
+  background:var(--accent);transform:scaleX(0);transform-origin:left;
+}
+.calling .ks-clean-nav a:is(:hover,:focus-visible) {background:var(--paper);color:var(--accent)}
+.calling .ks-clean-nav a:is(:hover,:focus-visible)::after {transform:scaleX(1)}
+@media(prefers-reduced-motion:no-preference) {
+  .calling .ks-clean-nav a::after {transition:transform .2s ease-out}
+}
 .calling .ks-clean-header .ks-gateway-brand strong {color:var(--copy);font-size:clamp(15px,1.35vw,19px)}
 .calling .sc-features h3 {font-size:clamp(1.3rem,2vw,1.75rem)}
 .sc-features .sc-pair p {margin-top:4px;font-size:16px}
@@ -319,6 +328,7 @@ html[data-ks-theme="dark"] .sc-hero {
   .sc-how,.sc-faq {gap:clamp(30px,6vw,96px)}
   .sc-how {grid-template-columns:1fr 1.3fr;align-items:center}
   .sc-faq {grid-template-columns:.75fr 1.4fr}
+  .sc-faq > :first-child {position:sticky;top:104px}
   .sc-faq h2 {max-width:16ch}
   .sc-record dl>div:last-child {min-height:66px}
 }
