@@ -5,7 +5,6 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import Script from "next/script";
-import { VisualEffects } from "@/components/layout/visual-effects";
 import { PublicChrome } from "@/components/layout/public-chrome";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -36,8 +35,8 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://saarthicalling.in"),
   alternates: { canonical: "/" },
   icons: {
-    icon: "/karya-saarthi-logo.png",
-    apple: "/karya-saarthi-logo.png",
+    icon: "/favicon.ico",
+    apple: "/images/karya-saarthi-logo.png",
     shortcut: "/favicon.ico",
   },
   openGraph: {
@@ -70,7 +69,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Script>
       </head>
       <body className={`min-h-full flex flex-col font-sans ${jakarta.variable}`}>
-        <VisualEffects />
         <PublicChrome>{children}</PublicChrome>
       </body>
     </html>

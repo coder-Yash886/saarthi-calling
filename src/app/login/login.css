@@ -1,0 +1,117 @@
+.sc-login {
+  --sky:#eaf4f7;--paper:#fff;--copy:#12335c;--soft:#48617a;--edge:#d9e6e8;--accent:#176f6f;
+  min-height:100svh;display:flex;flex-direction:column;background:var(--sky);color:var(--copy);
+}
+html[data-ks-theme="dark"] .sc-login {
+  --sky:#091e34;--paper:#112e49;--copy:#eef7ff;--soft:#bfd2e4;--edge:#31516d;--accent:#82e2d7;
+}
+.sc-login-header,.sc-login-footer {display:flex;align-items:center;gap:16px;padding:14px max(16px,3vw);background:var(--paper)}
+.sc-login-header {justify-content:space-between;border-bottom:1px solid var(--edge)}
+.sc-login .sc-footer-brand {display:flex;align-items:center;gap:12px;font-weight:700;font-size:19px;color:var(--copy)}
+.sc-login .sc-footer-brand img {border-radius:50%;background:white}
+.sc-login .sc-footer-brand small {display:block;font-size:12px;color:var(--accent);font-weight:500}
+.sc-login-main {flex:1;display:grid;place-items:center;padding:40px 16px;background:radial-gradient(ellipse at 80% 25%,#6caaff25,transparent 48%),var(--sky)}
+.sc-login-card {width:min(100%,460px);padding:clamp(22px,3vw,38px);background:var(--paper);border:1px solid var(--edge);border-radius:20px;box-shadow:0 16px 48px #12335c16}
+.sc-login-back,.sc-forgot,.sc-login-help a,.sc-login-footer a {color:var(--accent);font-weight:600}
+.sc-login-back {display:inline-flex;align-items:center;gap:7px;font-size:14px;margin-bottom:20px}
+.sc-login-card h1 {font-size:clamp(30px,3vw,42px);font-weight:700;letter-spacing:-.04em;line-height:1.15}
+.sc-login-card p {color:var(--soft);line-height:1.6;margin-top:8px}
+.sc-login-card form {display:grid;gap:9px;margin-top:24px}
+.sc-login-card label {font-size:14px;font-weight:600;margin-top:7px}
+.sc-login-card input {width:100%;min-height:48px;border:1px solid var(--edge);background:var(--sky);color:var(--copy);border-radius:10px;padding:12px;font-size:16px}
+.sc-password {position:relative}
+.sc-password input {padding-right:48px}
+.sc-password button {position:absolute;right:4px;top:4px;width:40px;height:40px;display:grid;place-items:center;color:var(--soft)}
+.sc-forgot {justify-self:end;font-size:14px;margin:3px 0 8px}
+.sc-login-submit {display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;border-radius:10px;background:#176f6f;color:white;font-weight:600;cursor:pointer}
+.sc-login-submit:hover {background:#105958}
+.sc-login-help {font-size:14px;text-align:center;margin-top:22px!important}
+.sc-login-footer {justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--edge);font-size:13px;color:var(--soft)}
+.sc-login-footer span {margin-right:auto}
+.sc-login-card .sc-login-error {color:#dc4545}
+.sc-login-status {display:flex;align-items:center;gap:8px}
+.sc-login :is(a,button,input):focus-visible {outline:2px solid #439bf7;outline-offset:3px}
+.sc-login-methods {margin-top:22px}
+.sc-login-divider {display:flex;align-items:center;gap:12px;color:var(--soft);font-size:13px}
+.sc-login-divider::before,.sc-login-divider::after {content:"";height:1px;background:var(--edge);flex:1}
+.sc-provider-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.sc-provider-grid button {display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid var(--edge);border-radius:10px;font-size:13px;font-weight:600;color:var(--copy);cursor:pointer}
+.sc-provider-grid button:hover {background:var(--sky);border-color:var(--accent)}
+.sc-provider-grid svg {color:var(--accent)}
+.sc-google {font-size:19px;font-weight:700;color:#4285f4}
+.sc-login-card .sc-provider-status {font-size:13px;background:var(--sky);border-radius:10px;padding:10px}
+@media(width < 380px) {.sc-provider-grid {grid-template-columns:1fr}}
+
+.sc-login-header {background:transparent;border:0;padding:12px max(20px,3vw)}
+.sc-login-header .sc-login-back {margin:0}
+.sc-login-main {
+  padding:12px 16px 36px;
+  background:radial-gradient(ellipse at 12% 92%,#eebd6630,transparent 42%),
+    radial-gradient(ellipse at 90% 0%,#7ac7d34d,transparent 49%),var(--sky);
+}
+.sc-login-card {width:min(100%,600px);padding:clamp(24px,3vw,46px);border-radius:24px}
+.sc-login-intro {text-align:center;margin-bottom:26px}
+.sc-login-intro img {margin:0 auto 18px;object-fit:contain;border-radius:50%;background:white}
+.sc-login-intro p {margin-top:10px}
+.sc-google-button {
+  display:flex;align-items:center;justify-content:center;gap:12px;width:100%;
+  min-height:52px;border:1px solid var(--edge);border-radius:12px;font-weight:600;color:var(--copy);
+}
+.sc-google-button:hover,.sc-provider-grid button:hover {background:var(--sky)}
+.sc-google {background:conic-gradient(#4285f4 0deg 95deg,#34a853 95deg 180deg,#fbbc05 180deg 230deg,#ea4335 230deg 300deg,#4285f4 300deg);background-clip:text;color:transparent}
+.sc-login-card form {margin-top:4px;gap:10px}
+.sc-login-card input {background:var(--paper);min-height:52px;border-radius:12px;padding:14px}
+.sc-login-card label {font-size:15px}
+.sc-password button {top:6px}
+.sc-login-submit {background:#fbb93d;color:#12335c;min-height:52px;border-radius:12px}
+.sc-login-submit:hover {background:#ffcc65}
+.sc-login-methods {margin-top:20px}
+.sc-provider-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.sc-login-help {border-top:1px solid var(--edge);padding-top:18px}
+.sc-login-footer {background:transparent}
+html[data-ks-theme="dark"] .sc-login-main {
+  background:radial-gradient(ellipse at 90% 0%,#28678352,transparent 49%),var(--sky)
+}
+
+/* Match the reference's compact card proportions on wide screens. */
+@media(min-width:900px) {
+  .sc-login-main {align-items:start;padding-top:10px}
+  .sc-login-card {width:600px;padding:44px;border-radius:24px}
+  .sc-login-intro img {width:84px;height:84px}
+  .sc-login-card h1 {font-size:36px}
+  .sc-login-card p {font-size:16px}
+  .sc-login-card label {font-size:16px}
+  .sc-login-card input,.sc-google-button,.sc-login-submit {min-height:58px}
+  .sc-password button {top:9px}
+}
+
+.sc-google-button .sc-google-icon {display:block;flex:none}
+.sc-login-card {width:min(100%,460px);padding:24px 30px;border-radius:18px}
+.sc-login-intro {margin-bottom:16px}
+.sc-login-intro img {width:56px;height:56px;margin-bottom:10px}
+.sc-login-card h1 {font-size:28px}
+.sc-login-card p,.sc-login-card label {font-size:14px}
+.sc-login-card input,.sc-google-button,.sc-login-submit {min-height:42px}
+.sc-login-card input {padding:10px 12px;font-size:15px}
+.sc-password input {padding-right:44px}
+.sc-password button {top:1px}
+.sc-login-card form {gap:7px}
+.sc-login-main {padding:12px 16px 24px}
+@media(width < 500px) {.sc-login-card {padding:22px 18px}}
+.sc-provider-grid .sc-whatsapp-icon {color:#25a964}
+.sc-provider-grid button {gap:8px}
+.sc-login-header {justify-content:flex-start}
+.sc-login > .sc-login-back {align-self:flex-start;margin:12px max(20px,3vw) 0}
+.sc-login-main {align-items:start;padding-top:4px}
+@media(min-width:900px) {.sc-login-main {padding-top:0}}
+.sc-whatsapp-icon {display:block;flex:none;width:22px;height:22px}
+
+/* One background across the back link and the login card. */
+.sc-login {
+  background:radial-gradient(ellipse at 12% 92%,#eebd6630,transparent 42%),
+    radial-gradient(ellipse at 90% 0%,#7ac7d34d,transparent 49%),var(--sky);
+}
+.sc-login-main {background:transparent}
+html[data-ks-theme="dark"] .sc-login {
+  background:radial-gradient(ellipse at 90% 0%,#28678352,transparent 49%),var(--sky);
+}

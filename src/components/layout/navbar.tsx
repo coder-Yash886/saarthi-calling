@@ -10,18 +10,10 @@ import { Button } from "@/components/ui/button";
 
 const navLinks = [
   { href: "/", label: "Home" },
-  { href: "/features", label: "Features" },
   { href: "/how-it-works", label: "How It Works" },
-  { href: "/demo", label: "Live CRM Demo" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/contact", label: "Contact" },
+  { href: "/features", label: "Features" },
 ];
 
-/**
- * Desktop nav only at xl (>=1280px). Between 768–1280px the brand +
- * 6 links + Login + Start Free + toggle used to collide and wrap
- * (the split-screen overlap bug), so that range gets the drawer.
- */
 export function Navbar() {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
