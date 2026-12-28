@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import { digest, matches, response } from "@/lib/calling-auth";
+import { authorized, digest, matches, response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
 export async function POST(req: Request) {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
@@ -36,4 +36,8 @@ export async function DELETE() {
     ]);
   jar.delete("sc_session");
   return response({ ok: true });
+}
+
+export async function GET() {
+  return response({ signedIn: await authorized() });
 }

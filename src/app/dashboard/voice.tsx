@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { Call } from "./data";
 function Clock({ elapsed }: { elapsed: number }) {
   const [tick, setTick] = useState(0);
@@ -17,12 +17,14 @@ function Clock({ elapsed }: { elapsed: number }) {
 }
 export function Voice({ call }: { call?: Call }) {
   return (
-    <div className="voice" aria-hidden="true">
+    <div className="voice" data-speaking={call?.status} aria-hidden="true">
       <div className="sound">
         {Array.from({ length: 112 }, (_, i) => (
           <i
             key={i}
             style={{
+              animationDelay: -i * 0.073 + "s",
+              animationDuration: 0.55 + (i % 9) * 0.08 + "s",
               height: Math.round(
                 8 + 49 * Math.abs(Math.cos(i * 0.38) * Math.sin(i * 1.89)),
               ),
@@ -69,8 +71,13 @@ export function Conversation({
   call?: Call;
   full?: boolean;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const last = call?.transcript.at(-1)?.[1];
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [last, call?.id]);
   return (
-    <div className="messages">
+    <div ref={box} className="messages">
       {!call?.transcript.length ? (
         <p>
           {call
@@ -79,7 +86,7 @@ export function Conversation({
         </p>
       ) : (
         call.transcript.slice(full ? 0 : -2).map(([name, line], i) => (
-          <div className={name === "caller" ? "customer" : name} key={i}>
+          <div className={name === "caller" ? "customer" : name} key={line + i}>
             <b>{name === "agent" ? "✳" : call.caller.slice(0, 1)}</b>
             <p>{line}</p>
           </div>

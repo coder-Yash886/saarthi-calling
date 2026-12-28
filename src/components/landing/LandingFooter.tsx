@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { KARYA_SAARTHI_URL, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from "@/lib/site";
+import { SessionLink } from "./SessionLink";
 import Link from "next/link";
 import { ArrowUpRight, Mail, Phone } from "lucide-react";
 
@@ -28,7 +29,7 @@ function CallingFooter() {
         </nav>
         <nav aria-label="Resources" data-reveal="2">
           <h2>Resources</h2>
-          <Link href="/login">Sign in</Link>
+          <SessionLink />
           <a href="#faq">FAQs</a>
           <a href={KARYA_SAARTHI_URL}>Karya Saarthi <ArrowUpRight size={14}/></a>
         </nav>

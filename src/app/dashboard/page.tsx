@@ -70,6 +70,7 @@ function Agents({ report, full = false }: { report: Report; full?: boolean }) {
 }
 export default function DashboardOverview() {
   const reduced = useReducedMotion();
+  const [photo, setPhoto] = useState("");
   const [alias, setAlias] = useState("");
   const [tab, setTab] = useState("Overview");
   useEffect(() => {
@@ -125,6 +126,9 @@ export default function DashboardOverview() {
         if (!controller.signal.aborted) {
           setReport(data);
           try {
+            setPhoto(
+              localStorage.getItem("ks-photo:" + data.account.email) ?? "",
+            );
             setAlias(
               localStorage.getItem("ks-profile:" + data.account.email) ?? "",
             );
@@ -159,6 +163,14 @@ export default function DashboardOverview() {
       </button>
     );
   }
+  const [beat, advance] = useState(0);
+  const simulating =
+    mode === "demo" || (mode === "auto" && live && !live.hasCalls);
+  useEffect(() => {
+    if (!simulating) return;
+    const timer = setInterval(() => advance((n) => n + 1), 3000);
+    return () => clearInterval(timer);
+  }, [simulating]);
   if (!live)
     return (
       <div className="studio waiting" role="status">
@@ -168,7 +180,9 @@ export default function DashboardOverview() {
   const account = live.account ?? { name: "Karya Saarthi", email: "" };
   const name = alias || account.name;
   const showDemo = mode === "demo" || (mode === "auto" && !live.hasCalls);
-  const report = showDemo ? preview(year || new Date().getFullYear()) : live;
+  const report = showDemo
+    ? preview(year || new Date().getFullYear(), beat)
+    : live;
   const call = report.active[0];
   const months = series(report);
   const fields = ["total", "resolved", "escalated"] as const;
@@ -195,7 +209,7 @@ export default function DashboardOverview() {
           />
           <span>
             Karya Saarthi
-            {showDemo && <small className="demo-mark">Demo data</small>}
+            <small className="demo-mark">Your Trusted Work Companion</small>
           </span>
         </Link>
         <nav ref={navigation} aria-label="Calling dashboard">
@@ -239,7 +253,13 @@ export default function DashboardOverview() {
             aria-current={tab === "Profile" ? "page" : undefined}
             onClick={() => navigate("Profile")}
           >
-            <span>{initials(name)}</span>
+            <span
+              style={
+                photo ? { backgroundImage: "url(" + photo + ")" } : undefined
+              }
+            >
+              {!photo && initials(name)}
+            </span>
             <span>Profile</span>
           </button>
         </div>
@@ -247,6 +267,8 @@ export default function DashboardOverview() {
       {error && <p role="alert">{error}</p>}
       {tab === "Profile" ? (
         <Profile
+          photo={photo}
+          updatePhoto={setPhoto}
           account={account}
           name={name}
           update={setAlias}
@@ -337,6 +359,7 @@ export default function DashboardOverview() {
             <section className="dc ongoing">
               <header>
                 <h2>Ongoing Call</h2>
+                {showDemo && <small className="sim">Simulation</small>}
                 {expand("Live Calls")}
               </header>
               <Voice call={call} />
@@ -415,7 +438,7 @@ export default function DashboardOverview() {
               Data source
               <select value={mode} onChange={(e) => setMode(e.target.value)}>
                 <option value="auto">Automatic</option>
-                <option value="demo">Demo data</option>
+                <option value="demo">Simulation</option>
                 <option value="live">MySQL only</option>
               </select>
             </label>

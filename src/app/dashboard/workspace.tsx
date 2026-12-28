@@ -1,3 +1,4 @@
+import { Playback, Rates, Checks } from "./tools";
 import { useEffect, useState, type ReactNode } from "react";
 import { Download, Search, ArrowUpRight, Play, Square } from "lucide-react";
 import { Heatmap, Performance } from "./charts";
@@ -46,6 +47,7 @@ type Props = {
 };
 export function Workspace(props: Props) {
   const { tab, report, year, monthly } = props;
+  const [playbackId, restart] = useState(0);
   const [query, setQuery] = useState("");
   const [selected, select] = useState("");
   const [filter, setFilter] = useState("All");
@@ -94,7 +96,14 @@ export function Workspace(props: Props) {
         ) : tab === "Training" ? (
           <span>Coaching notes</span>
         ) : (
-          <span>{live ? "Updates every 10 seconds" : year}</span>
+          <span>
+            {live || tab === "Conversations"
+              ? calls.length +
+                " " +
+                (live ? "calls" : "conversations") +
+                (report.demo ? " · Simulation" : "")
+              : year}
+          </span>
         )}
       </header>
       {tab === "Analytics" ? (
@@ -144,6 +153,10 @@ export function Workspace(props: Props) {
           <div>
             <Heatmap report={report} />
             <Performance report={report} />
+            <section className="dc">
+              <h2>Resolution by agent</h2>
+              <Rates agents={report.agents} />
+            </section>
           </div>
         </div>
       ) : tab === "Training" ? (
@@ -204,12 +217,19 @@ export function Workspace(props: Props) {
                     </span>
                   ))}
                 </div>
-                <progress
-                  aria-label="Resolved calls"
-                  max={agent.total}
-                  value={agent.resolved}
-                />
+                <Rates agents={[agent]} />
+                <small>
+                  {agent.role} ·{" "}
+                  {report.active.filter((c) => c.agent === agent.agent).length}{" "}
+                  ongoing ·{" "}
+                  {Math.max(0, agent.total - agent.resolved - agent.escalated)}{" "}
+                  other outcomes
+                </small>
               </section>
+              <Checks
+                key={agent.agent}
+                calls={report.recent.filter((c) => c.agent === agent.agent)}
+              />
               <section className="dc">
                 <h2>Recent conversations</h2>
                 {report.recent
@@ -231,7 +251,7 @@ export function Workspace(props: Props) {
         </div>
       ) : (
         <div className="work-grid call-grid">
-          <section className="dc">
+          <section className="dc queue">
             <header>
               {searchBox(query, setQuery, "Search calls or transcripts")}
               <select
@@ -244,21 +264,42 @@ export function Workspace(props: Props) {
                 ))}
               </select>
             </header>
-            {visible.map((c) => (
-              <button
-                key={c.id}
-                className="record"
-                aria-pressed={current === c}
-                onClick={() => select(c.id)}
-              >
-                <b>{c.caller[0]}</b>
-                <span>
-                  {c.caller}
-                  <small>{c.agent}</small>
-                </span>
-                <em>{c.status}</em>
-              </button>
-            ))}
+            <div className="call-list">
+              {visible.map((c) => (
+                <button
+                  key={c.id}
+                  className="record"
+                  aria-pressed={current === c}
+                  onClick={() => {
+                    restart((n) => n + 1);
+                    select(c.id);
+                    if (window.innerWidth <= 980)
+                      document
+                        .querySelector(".call-grid > section:last-child")
+                        ?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  <b>{c.caller[0]}</b>
+                  <span>
+                    {c.caller}
+                    <small>{c.agent}</small>
+                  </span>
+                  <em>
+                    {report.active.some((a) => a.id === c.id) && (
+                      <span className="equalizer" aria-label="Ongoing">
+                        {[0, 1, 2, 3, 4].map((n) => (
+                          <i
+                            key={n}
+                            style={{ animationDelay: -n * 0.31 + "s" }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    {c.status}
+                  </em>
+                </button>
+              ))}
+            </div>
             {!visible.length && (
               <p>
                 {calls.length
@@ -281,11 +322,20 @@ export function Workspace(props: Props) {
                   Transcript
                 </button>
               </header>
-              {live && <Voice call={current} />}
+              {report.active.some((c) => c.id === current.id) && (
+                <Voice call={current} />
+              )}
               <h3>
                 {current.agent} · {current.status}
               </h3>
               <Conversation call={current} full />
+              <Playback
+                demo={!!report.demo}
+                key={playbackId + ":" + query + ":" + filter}
+                calls={visible}
+                current={current}
+                select={select}
+              />
             </section>
           )}
         </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import LandingScroll from "@/components/landing/LandingScroll";
 import CrmLandingHeader from "@/components/landing/CrmLandingHeader";
-import Link from "next/link";
+import { SessionLink, SessionProvider } from "@/components/landing/SessionLink";
 import LandingFooter from "@/components/landing/LandingFooter";
 import { Hero, Preview, Sample, Questions, FeatureCard, HowItWorks } from "./saarthi-calling/interactive";
 import "@/components/landing/landing.css";
@@ -26,12 +26,12 @@ const features = [
 ];
 
 export default function CallingPage() {
-  return <div className="ks-landing calling" id="top">
+  return <SessionProvider><div className="ks-landing calling" id="top">
     <LandingScroll />
     <a className="sc-skip" href="#content">Skip to content</a>
     <CrmLandingHeader callingLinks={callingLinks}>
       <span className="sc-greeting">best of luck</span>
-      <Link className="ks-header-signin" href="/login">Sign in</Link>
+      <SessionLink className="ks-header-signin" />
     </CrmLandingHeader>
     <main id="content">
       <Hero />
@@ -47,5 +47,5 @@ export default function CallingPage() {
       <Questions />
     </main>
     <LandingFooter calling />
-  </div>;
+  </div></SessionProvider>;
 }

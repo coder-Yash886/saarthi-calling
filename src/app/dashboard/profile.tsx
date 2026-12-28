@@ -1,3 +1,4 @@
+import { PhotoEditor } from "./photo";
 import { useState } from "react";
 import { Sun, Moon, Settings, LogOut } from "lucide-react";
 import { useDashboardTheme } from "@/components/layout/theme-toggle";
@@ -13,11 +14,15 @@ export function initials(name: string) {
 }
 
 export function Profile({
+  photo,
+  updatePhoto,
   account,
   name,
   update,
   settings,
 }: {
+  photo: string;
+  updatePhoto: (url: string) => void;
   account: { name: string; email: string };
   name: string;
   update: (value: string) => void;
@@ -37,7 +42,19 @@ export function Profile({
       </header>
       <div className="work-grid">
         <section className="dc identity">
-          <div className="portrait">{initials(name)}</div>
+          <div
+            className="portrait"
+            style={
+              photo ? { backgroundImage: "url(" + photo + ")" } : undefined
+            }
+          >
+            {!photo && initials(name)}
+          </div>
+          <PhotoEditor
+            photo={photo}
+            email={account.email}
+            update={updatePhoto}
+          />
           <h2>{name}</h2>
           <p>{account.email}</p>
           <span>Workspace administrator</span>

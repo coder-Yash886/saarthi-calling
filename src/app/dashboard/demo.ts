@@ -17,7 +17,7 @@ const services = [
 ] as const;
 
 // Presentation fixtures never go through the call ingestion API.
-export function preview(year: number): Report {
+export function preview(year: number, beat = 0): Report {
   const scale = Math.pow(0.92, 2026 - year);
   const count = (n: number) => Math.round(n * scale);
   const resolved = [
@@ -56,6 +56,7 @@ export function preview(year: number): Report {
   const team = distribute(handled, [1800, 1410, 1200, 970]);
   const assisted = distribute(escalations, [740, 810, 700, 850]);
   const unanswered = distribute(missed, [1150, 925, 1000, 925]);
+  const active = simulatedCalls(beat);
   return {
     demo: true,
     previous: {
@@ -81,10 +82,10 @@ export function preview(year: number): Report {
       total: team[i] + assisted[i] + unanswered[i],
       resolved: team[i],
       escalated: assisted[i],
-      active: i === 1 ? 0 : 1,
+      active: 1,
     })),
-    active: examples.slice(0, 3),
-    recent: examples,
+    active,
+    recent: [...active, ...examples],
     notes: [
       {
         id: 1,
@@ -104,27 +105,6 @@ export function preview(year: number): Report {
 
 const examples: Call[] = (
   [
-    [
-      0,
-      "Meera Joshi",
-      "listening",
-      "Is there an appointment available tomorrow morning?",
-      "Which department would you like to visit?",
-    ],
-    [
-      2,
-      "Priya Shah",
-      "responding",
-      "Could we discuss a campus collaboration?",
-      "Would tomorrow at 5 PM work for a call with our partnerships team?",
-    ],
-    [
-      3,
-      "Kabir Rao",
-      "understanding",
-      "Who should sign the MoU?",
-      "I’ll check the signatory details in your draft.",
-    ],
     [
       1,
       "Anika Roy",
@@ -173,3 +153,126 @@ const examples: Call[] = (
     ["agent", answer],
   ],
 }));
+
+const scenarios = [
+  [
+    0,
+    "Meera Joshi",
+    "Is there an appointment tomorrow?",
+    "Which department would you like to visit?",
+    "Dermatology, before noon.",
+    "There’s a slot at 10 AM. Should I reserve it?",
+  ],
+  [
+    2,
+    "Priya Shah",
+    "Can we discuss campus collaboration?",
+    "What kind of event do you have in mind?",
+    "A coding workshop for our students.",
+    "Would tomorrow at 5 PM work for a planning call?",
+  ],
+  [
+    3,
+    "Kabir Rao",
+    "Who should sign the MoU?",
+    "Which institution is this for?",
+    "Riverside College.",
+    "I’ll check the signatory details in your draft.",
+  ],
+  [
+    1,
+    "Dev Singh",
+    "Can you help me get an invoice?",
+    "Which month do you need?",
+    "Last month, please.",
+    "Open Billing and select the month to download it.",
+  ],
+  [
+    0,
+    "Ira Gupta",
+    "How do I reschedule my visit?",
+    "Which day would suit you?",
+    "Next Monday, after lunch.",
+    "I can check the afternoon slots for you.",
+  ],
+  [
+    2,
+    "Arjun Sen",
+    "Do you host workshops?",
+    "Yes. How many students are joining?",
+    "About sixty students.",
+    "I’ll check availability with the workshop team.",
+  ],
+  [
+    3,
+    "Sara Ali",
+    "Can we renew our agreement?",
+    "When does the current term end?",
+    "At the end of June.",
+    "I’ll ask the agreements team for the renewal form.",
+  ],
+  [
+    1,
+    "Neil Roy",
+    "I need help signing in.",
+    "Can you access your work email?",
+    "Yes, I can.",
+    "Select Forgot password and check your inbox.",
+  ],
+  [
+    0,
+    "Riya Das",
+    "Where is the outpatient counter?",
+    "Which entrance are you near?",
+    "The main gate.",
+    "The reception desk is straight ahead on the left.",
+  ],
+  [
+    2,
+    "Ishan Jain",
+    "Can we arrange an industry visit?",
+    "Which week are you considering?",
+    "First week of May.",
+    "I’ll request dates from our partnerships team.",
+  ],
+  [
+    3,
+    "Pari Shah",
+    "Can we update our draft?",
+    "What should we change?",
+    "The name of our coordinator.",
+    "I’ll share that request with the review team.",
+  ],
+  [
+    1,
+    "Aman Rao",
+    "Can I speak to support?",
+    "Is this about your workspace?",
+    "Yes, I need to add a teammate.",
+    "I’ll connect you with the support desk.",
+  ],
+] as const;
+function simulatedCalls(beat: number): Call[] {
+  return scenarios.map(([service, caller, q, a, q2, a2], i) => {
+    const step = (beat + i * 5) % 12;
+    const transcript: Call["transcript"] = [
+      ["agent", "Hello, I’m Saarthi, an AI assistant. How can I help?"],
+      ["caller", q],
+      ["agent", a],
+      ["caller", q2],
+      ["agent", a2],
+      ["caller", "Yes, please. Thank you."],
+      ["agent", "You’re welcome. I’ll send the details shortly."],
+    ];
+    return {
+      id: "sim-" + i,
+      agent: services[service][0],
+      caller,
+      status: ["listening", "understanding", "responding", "responding"][
+        step % 4
+      ],
+      elapsed: 156 + i * 13 + beat * 3,
+      transcript: transcript.slice(0, 2 + Math.floor(step / 2)),
+    };
+  });
+}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Plus, Headphones, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
-import Link from "next/link";
+import { SessionLink } from "@/components/landing/SessionLink";
 import LandingTheme from "@/components/landing/LandingTheme";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
@@ -74,7 +74,7 @@ export function Hero() {
       <motion.h1 {...rise(.07)}>Your leads get a call.<br/><span>Your team gets time.</span></motion.h1>
       <motion.p {...rise(.14)}>Saarthi Calling phones your leads, answers basic questions and shows you who is interested.</motion.p>
       <motion.div className="sc-actions" {...rise(.21)}>
-        <Link href="/login" className="ks-button ks-button-primary">Sign in <ArrowRight size={19}/></Link>
+        <SessionLink className="ks-button ks-button-primary"><ArrowRight size={19}/></SessionLink>
         <a href="#sample" className="ks-button sc-outline"><Headphones size={19}/> Hear a sample call</a>
         <LandingTheme />
       </motion.div>

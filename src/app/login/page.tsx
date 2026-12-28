@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSignedIn } from "@/components/landing/SessionLink";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -10,6 +11,8 @@ import "./login.css";
 
 export default function LoginPage() {
   const router = useRouter();
+  const signed = useSignedIn();
+  useEffect(() => { if (signed) router.replace("/dashboard"); }, [signed, router]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
