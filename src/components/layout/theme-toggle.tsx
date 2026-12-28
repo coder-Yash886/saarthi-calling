@@ -18,14 +18,13 @@ function getServerThemeSnapshot(): "light" | "dark" {
   return "light";
 }
 
-export function ThemeToggle({ className }: { className?: string }) {
+export function useDashboardTheme() {
   // Theme lives on <html class="dark"> (set before paint by layout.tsx).
   // useSyncExternalStore reads it the React-blessed way — no hydration
   // mismatch, no setState-in-effect loop.
   const theme = React.useSyncExternalStore(subscribeToTheme, getThemeSnapshot, getServerThemeSnapshot);
 
-  const toggle = () => {
-    const next = theme === "light" ? "dark" : "light";
+  const setTheme = (next: "light" | "dark") => {
     document.documentElement.classList.toggle("dark", next === "dark");
     try {
       localStorage.setItem("saarthi-theme", next);
@@ -34,6 +33,12 @@ export function ThemeToggle({ className }: { className?: string }) {
     }
   };
 
+  return {theme, setTheme};
+}
+
+export function ThemeToggle({ className }: { className?: string }) {
+  const {theme, setTheme} = useDashboardTheme();
+  const toggle = () => setTheme(theme === "light" ? "dark" : "light");
   return (
     <button
       onClick={toggle}

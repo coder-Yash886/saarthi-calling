@@ -8,6 +8,8 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Heatmap, Performance, Mini, Monthly } from "./charts";
 import "./overview.css";
 
+import { motion, useReducedMotion } from "framer-motion";
+import { Profile, initials } from "./profile";
 import { Workspace } from "./workspace";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -67,11 +69,13 @@ function Agents({ report, full = false }: { report: Report; full?: boolean }) {
   );
 }
 export default function DashboardOverview() {
+  const reduced = useReducedMotion();
+  const [alias, setAlias] = useState("");
   const [tab, setTab] = useState("Overview");
   useEffect(() => {
     function sync() {
       const key = location.hash.slice(1);
-      setTab(tabs.find((t) => slug(t) === key) ?? "Overview");
+      setTab([...tabs, "Profile"].find((t) => slug(t) === key) ?? "Overview");
     }
     sync();
     window.addEventListener("hashchange", sync);
@@ -85,6 +89,17 @@ export default function DashboardOverview() {
     setTab(t);
     window.scrollTo({ top: 0 });
   }
+  const navigation = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navigation.current;
+    const active = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (nav && active && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollTo({
+        left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2,
+        behavior: reduced ? "instant" : "smooth",
+      });
+    }
+  }, [tab, reduced]);
   const [panel, setPanel] = useState("");
   const [year, setYear] = useState(0);
   const [mode, setMode] = useState("auto");
@@ -109,6 +124,11 @@ export default function DashboardOverview() {
         const data = await res.json();
         if (!controller.signal.aborted) {
           setReport(data);
+          try {
+            setAlias(
+              localStorage.getItem("ks-profile:" + data.account.email) ?? "",
+            );
+          } catch {}
           setError("");
         }
       } catch {
@@ -145,6 +165,8 @@ export default function DashboardOverview() {
         {error || "Loading your workspace…"}
       </div>
     );
+  const account = live.account ?? { name: "Karya Saarthi", email: "" };
+  const name = alias || account.name;
   const showDemo = mode === "demo" || (mode === "auto" && !live.hasCalls);
   const report = showDemo ? preview(year || new Date().getFullYear()) : live;
   const call = report.active[0];
@@ -176,18 +198,31 @@ export default function DashboardOverview() {
             {showDemo && <small className="demo-mark">Demo data</small>}
           </span>
         </Link>
-        <nav aria-label="Calling dashboard">
+        <nav ref={navigation} aria-label="Calling dashboard">
           {tabs.map((name) => (
             <button
               key={name}
               aria-current={tab === name ? "page" : undefined}
               onClick={() => navigate(name)}
             >
-              {name}
+              {tab === name && (
+                <motion.span
+                  aria-hidden="true"
+                  className="nav-highlight"
+                  layoutId="dashboard-active"
+                  initial={false}
+                  transition={{
+                    duration: reduced ? 0 : 0.28,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                />
+              )}
+              <span>{name}</span>
             </button>
           ))}
         </nav>
         <div className="tools">
+          <ThemeToggle className="mast-theme" />
           <button
             aria-label="Notifications"
             onClick={() => open("Notifications")}
@@ -197,13 +232,27 @@ export default function DashboardOverview() {
           <button aria-label="Settings" onClick={() => open("Settings")}>
             <Settings size={18} />
           </button>
-          <button aria-label="Workspace menu" onClick={() => open("Workspace")}>
-            KS
+          <button
+            className="profile-tab"
+            aria-label="Profile"
+            title="Profile"
+            aria-current={tab === "Profile" ? "page" : undefined}
+            onClick={() => navigate("Profile")}
+          >
+            <span>{initials(name)}</span>
+            <span>Profile</span>
           </button>
         </div>
       </header>
       {error && <p role="alert">{error}</p>}
-      {tab !== "Overview" ? (
+      {tab === "Profile" ? (
+        <Profile
+          account={account}
+          name={name}
+          update={setAlias}
+          settings={() => open("Settings")}
+        />
+      ) : tab !== "Overview" ? (
         <Workspace
           key={tab + showDemo}
           tab={tab}
@@ -276,7 +325,7 @@ export default function DashboardOverview() {
               <Performance report={report} />
               <section className="dc people">
                 <header>
-                  <h2>Top AI Agents</h2>
+                  <h2>{showDemo ? "Sarvam Agents" : "Top AI Agents"}</h2>
                   {expand("AI Agents")}
                 </header>
                 <Agents report={report} />
@@ -371,7 +420,7 @@ export default function DashboardOverview() {
               </select>
             </label>
           )}
-          {["Settings", "Workspace"].includes(panel) && (
+          {panel === "Settings" && (
             <>
               {routes.map(([label, path]) => (
                 <Link key={path} href={"/dashboard/" + path}>

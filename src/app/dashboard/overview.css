@@ -79,15 +79,12 @@
   font-size: clamp(12px, 0.94vw, 16px);
   white-space: nowrap;
 }
-.mast nav button[aria-current],
 .studio form button {
   background: #1a2332;
   color: #fff;
   box-shadow: none;
 }
-.dark .mast nav button[aria-current] {
-  background: #397ff4;
-}
+
 .tools {
   gap: 10px;
 }
@@ -960,5 +957,276 @@
   }
   .studio .board .agent-list .agent {
     padding-block: 6px;
+  }
+}
+
+/* Keep the header controls separate from the scrollable navigation. */
+.studio .mast nav {
+  position: relative;
+  gap: clamp(10px, 1vw, 20px);
+  padding: 6px 3px;
+  scrollbar-width: none;
+}
+.studio .mast nav button {
+  position: relative;
+  isolation: isolate;
+  padding: 12px clamp(12px, 1.27vw, 24px);
+  background:
+    linear-gradient(160deg, #ffffff18, transparent 65%),
+    color-mix(in srgb, var(--surface) 76%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 1px 1px 2px #ffffff60,
+    inset 0 -1px 1px #6486b52b,
+    0 3px 9px #20345709;
+  color: var(--ink);
+  font-weight: 600;
+}
+.studio .mast nav button[aria-current] {
+  color: white;
+}
+.studio .mast nav button:not([aria-current]):is(:hover, :focus-visible) {
+  color: var(--ink);
+  background-color: var(--surface);
+  box-shadow:
+    inset 1px 1px 2px #ffffff85,
+    0 4px 12px #142c531a;
+}
+.nav-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #192638;
+  box-shadow: 0 4px 10px #1a335a1a;
+}
+.dark .nav-highlight {
+  background: #276be3;
+}
+.studio .mast .tools {
+  gap: clamp(9px, 1vw, 18px);
+}
+.studio .mast .tools button {
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  box-shadow:
+    inset 1px 1px 2px #ffffff50,
+    0 2px 5px #10244206;
+}
+.studio .mast .tools button:hover {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.studio .mast .tools .profile-tab {
+  display: flex;
+  gap: 9px;
+  width: auto;
+  border-radius: 24px;
+  padding: 3px 14px 3px 3px;
+  font-weight: 600;
+  font-size: 13px;
+  background: var(--surface);
+}
+.profile-tab span:first-child,
+.portrait {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #dff4ff, #afceff);
+  color: #153872;
+  width: 30px;
+  height: 30px;
+  font-weight: 700;
+}
+.studio .mast .tools .profile-tab[aria-current] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #4386ff21;
+}
+.profile .identity {
+  align-items: center;
+  text-align: center;
+  padding-block: 42px;
+  gap: 10px;
+}
+.identity .portrait {
+  width: 90px;
+  height: 90px;
+  font-size: 30px;
+  margin-bottom: 10px;
+}
+.identity h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+.identity span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.identity .action {
+  margin-top: 20px;
+}
+.profile form label {
+  display: grid;
+  gap: 7px;
+}
+.profile form input {
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  min-width: 0;
+  width: 100%;
+  color: var(--ink);
+}
+.profile input:read-only {
+  background: var(--sky);
+  color: var(--muted);
+}
+.profile form p,
+.profile [role="status"] {
+  font-size: 12px;
+}
+.theme-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.theme-options button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+}
+.theme-options button[aria-pressed="true"] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px #4386ff26;
+}
+.theme-preview {
+  width: 100%;
+  padding: 10px;
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 22px 45px;
+  border-radius: 9px;
+  background: #e6eef8;
+}
+.theme-preview i {
+  background: white;
+  border-radius: 5px;
+}
+.dark-preview {
+  background: #0a192d;
+}
+.dark-preview i {
+  background: #233e60;
+}
+.theme-preview i:last-child {
+  grid-column: 1/-1;
+  background: linear-gradient(150deg, #5499ff, #235ac4);
+}
+@media (max-width: 1220px) {
+  .studio .mast .tools .profile-tab {
+    padding: 3px;
+  }
+  .profile-tab span:last-child {
+    display: none;
+  }
+  .studio .mast nav button {
+    padding: 11px 10px;
+  }
+  .studio .mast .tools {
+    gap: 8px;
+  }
+}
+@media (max-width: 1050px) {
+  .studio .mast {
+    flex-wrap: wrap;
+    padding-block: 14px;
+  }
+  .studio .mast nav {
+    order: 3;
+    flex-basis: 100%;
+    overflow-x: auto;
+    gap: 10px;
+  }
+  .studio .mast nav button {
+    flex: 1;
+    min-height: 42px;
+  }
+}
+@media (max-width: 680px) {
+  .studio .mast .tools button {
+    width: 35px;
+    height: 35px;
+  }
+  .studio .mast .tools {
+    gap: 6px;
+  }
+  .studio .mast nav button {
+    padding-inline: 14px;
+  }
+  .theme-options button {
+    font-size: 12px;
+    gap: 6px;
+  }
+}
+@media (max-width: 365px) {
+  .studio .mast .wordmark img {
+    display: none;
+  }
+  .studio .mast .tools {
+    gap: 4px;
+  }
+  .studio .mast .wordmark {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio .mast button,
+  .theme-options button {
+    transition:
+      background-color 0.2s,
+      color 0.18s,
+      border-color 0.2s,
+      box-shadow 0.2s,
+      translate 0.18s ease-out;
+  }
+  .studio .mast button svg {
+    transition: transform 0.24s ease-out;
+  }
+  .studio .mast button:hover,
+  .theme-options button:hover {
+    translate: 0 -2px;
+  }
+  .studio .mast button:active {
+    translate: 0 1px;
+  }
+  .studio .mast button[aria-label="Settings"]:hover svg {
+    transform: rotate(35deg);
+  }
+  .studio .mast button[aria-label="Notifications"]:hover svg {
+    transform: rotate(-14deg);
+  }
+  .studio .mast-theme svg {
+    animation: theme-in 0.24s ease-out;
+  }
+  .studio .work,
+  .studio .board {
+    animation: workspace-in 0.23s ease-out;
+  }
+  @keyframes theme-in {
+    from {
+      opacity: 0.3;
+      transform: rotate(-45deg) scale(0.7);
+    }
+  }
+  @keyframes workspace-in {
+    from {
+      opacity: 0.5;
+      transform: translateY(5px);
+    }
   }
 }

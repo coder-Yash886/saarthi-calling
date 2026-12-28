@@ -70,7 +70,7 @@ export function Workspace(props: Props) {
   return (
     <main className="work">
       <header>
-        <h1>{tab}</h1>
+        <h1>{report.demo && tab === "AI Agents" ? "Sarvam Agents" : tab}</h1>
         {tab === "Analytics" ? (
           <button
             className="action"

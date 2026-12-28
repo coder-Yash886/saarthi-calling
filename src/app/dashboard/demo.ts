@@ -9,20 +9,12 @@ const levels = [
   "01122422100",
   "00122422200",
 ];
-const conversation: Call = {
-  id: "order",
-  agent: "Maya AI",
-  caller: "Johnson",
-  elapsed: 156,
-  status: "listening",
-  transcript: [
-    ["caller", "My order hasn’t arrived yet. Can you check where it is?"],
-    [
-      "agent",
-      "Let me check your order status. I’ll be right back with an update. Just give me a moment.",
-    ],
-  ],
-};
+const services = [
+  ["Hospital Calling Agent", "Appointments"],
+  ["General Agent", "Customer support"],
+  ["Collaboration Agent", "Partnerships"],
+  ["MoU Agent", "Agreements"],
+] as const;
 
 // Presentation fixtures never go through the call ingestion API.
 export function preview(year: number): Report {
@@ -83,9 +75,9 @@ export function preview(year: number): Report {
       h: 11 + (i % 11),
       n,
     })),
-    agents: ["Maya", "Alex", "Nova", "Rexo"].map((name, i) => ({
-      agent: name + " AI",
-      role: i === 1 ? "Delivery Support" : "Customer Support",
+    agents: services.map(([agent, role], i) => ({
+      agent,
+      role,
       total: team[i] + assisted[i] + unanswered[i],
       resolved: team[i],
       escalated: assisted[i],
@@ -96,7 +88,7 @@ export function preview(year: number): Report {
     notes: [
       {
         id: 1,
-        note: "Before looking up an order, confirm the order number and ask when delivery was expected.",
+        note: "For hospital appointments, confirm the department and preferred time before booking.",
       },
       {
         id: 2,
@@ -110,68 +102,74 @@ export function preview(year: number): Report {
   };
 }
 
-const examples: Call[] = [
-  conversation,
-  ...[
+const examples: Call[] = (
+  [
     [
-      "Nova",
+      0,
+      "Meera Joshi",
+      "listening",
+      "Is there an appointment available tomorrow morning?",
+      "Which department would you like to visit?",
+    ],
+    [
+      2,
       "Priya Shah",
       "responding",
-      "Can I schedule a call tomorrow?",
-      "Yes. Would 5 PM work for you?",
+      "Could we discuss a campus collaboration?",
+      "Would tomorrow at 5 PM work for a call with our partnerships team?",
     ],
     [
-      "Rexo",
+      3,
       "Kabir Rao",
       "understanding",
-      "Does this plan include six users?",
-      "Let me check which plan you have.",
+      "Who should sign the MoU?",
+      "I’ll check the signatory details in your draft.",
     ],
     [
-      "Alex",
+      1,
       "Anika Roy",
       "escalated",
-      "My parcel was delivered to the wrong address.",
-      "I’ll connect you with the delivery team.",
+      "Can someone help with my invoice?",
+      "I’ll connect you with billing.",
     ],
     [
-      "Maya",
+      0,
       "Aditya Das",
       "resolved",
-      "How can I get my invoice?",
-      "Open your order and select Download invoice.",
+      "Can I move my appointment to Friday?",
+      "Your visit is now scheduled for Friday at 10 AM.",
     ],
     [
-      "Nova",
+      2,
       "Nisha Patel",
       "resolved",
-      "Can I change my appointment?",
-      "Yes, I’ve moved it to Tuesday at four.",
+      "Where can I send a workshop proposal?",
+      "Please email our team at support@karyasaarthi.com.",
     ],
     [
-      "Rexo",
+      3,
       "Rohan Kumar",
       "escalated",
-      "I need help with a duplicate payment.",
-      "I’ll transfer this to billing.",
+      "We need to revise the renewal clause.",
+      "I’ll connect you with our agreements team.",
     ],
     [
-      "Alex",
+      1,
       "Tara Singh",
       "resolved",
-      "Where is my parcel?",
-      "It’s out for delivery today.",
+      "How do I reset my password?",
+      "Choose Forgot password on the sign-in page.",
     ],
-  ].map(([agent, caller, status, question, answer], i): Call => ({
-    id: String(i),
-    agent: agent + " AI",
-    caller,
-    status,
-    elapsed: 55 + 19 * i,
-    transcript: [
-      ["agent", "Hello, I’m " + agent + ", an AI assistant. How can I help?"],
-      ["caller", question],
-      ["agent", answer],
-    ],
-  })),
-];
+  ] as const
+).map(([index, caller, status, question, answer], i): Call => ({
+  id: String(i),
+  agent: services[index][0],
+  caller: caller,
+  status: status,
+  elapsed: i === 0 ? 156 : 55 + 19 * i,
+  transcript: [
+    ["agent", "Hello, I’m Saarthi, an AI assistant. How can I help?"],
+    ["caller", question],
+    ["agent", answer],
+  ],
+}));

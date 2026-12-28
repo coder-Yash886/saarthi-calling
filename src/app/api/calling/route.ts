@@ -76,6 +76,10 @@ export async function GET(req: Request) {
     });
     return response({
       hasCalls: presence.length > 0,
+      account: {
+        name: process.env.ADMIN_NAME || "Karya Saarthi",
+        email: process.env.ADMIN_EMAIL,
+      },
       monthly,
       previous: previous[0],
       heat,
