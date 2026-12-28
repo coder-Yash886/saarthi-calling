@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { series, type Report } from "./data";
 import { type Campaign, withCampaigns } from "./campaign";
 import { preview } from "./demo";
-const metrics = ["Incoming Calls", "AI Handled Call", "Human Escalated"];
+
 const tabs = [
   "Overview",
   "Analytics",
@@ -234,6 +234,11 @@ export default function DashboardOverview() {
         beat,
       )
     : live;
+  const metrics = [
+    showDemo ? "Incoming Calls" : "Call attempts",
+    "AI Handled Call",
+    "Human Escalated",
+  ];
   const call = report.active[0];
   const months = series(report);
   const fields = ["total", "resolved", "escalated"] as const;

@@ -4,7 +4,7 @@ import Papa from "papaparse";
 import { FileUp, Download, PhoneCall } from "lucide-react";
 import type { Report, Call } from "./data";
 
-type Lead = { name: string; phone: string };
+type Lead = { name: string; phone: string; identifier: string };
 export type Campaign = {
   agent: string;
   leads: Lead[];
@@ -90,10 +90,17 @@ function parse(text: string) {
     data.shift()?.map((h) => h.trim().toLowerCase().replace(/[ _-]/g, "")) ??
     [];
   const name = headers.findIndex((h) =>
-    ["name", "fullname", "leadname"].includes(h),
+    ["name", "fullname", "leadname", "username"].includes(h),
   );
   const phone = headers.findIndex((h) =>
-    ["phone", "mobile", "number", "phonenumber", "mobilenumber"].includes(h),
+    [
+      "phone",
+      "mobile",
+      "number",
+      "phonenumber",
+      "mobilenumber",
+      "userphonenumber",
+    ].includes(h),
   );
   if (!data.length || data.length > 500)
     throw Error("Use a CSV with 1 to 500 leads.");
@@ -101,6 +108,9 @@ function parse(text: string) {
 }
 type Sheet = ReturnType<typeof parse>;
 function review({ data, headers, name, phone }: Sheet) {
+  const id = headers.findIndex((h) =>
+    ["useridentifier", "hospitalid", "facilityid"].includes(h),
+  );
   const seen = new Set<string>(),
     leads: Lead[] = [];
   let invalid = 0,
@@ -127,7 +137,11 @@ function review({ data, headers, name, phone }: Sheet) {
       continue;
     }
     seen.add(number);
-    leads.push({ name: label, phone: number });
+    leads.push({
+      name: label,
+      phone: number,
+      identifier: row[id]?.trim() || number.slice(1),
+    });
   }
   return { leads, invalid, duplicates };
 }
@@ -188,6 +202,54 @@ export function CampaignPanel({
   const workflow = options.find(
     (w) => w.goal === (stage >= 2 ? current?.goal : goal),
   );
+  async function exportCohort() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/calling/eligibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          selected.map(({ identifier, phone }) => ({ identifier, phone })),
+        ),
+      });
+      if (!res.ok) throw Error();
+      const { eligible } = await res.json();
+      const rows = selected
+        .filter((_, i) => eligible[i] === true)
+        .map((l) => ({
+          user_identifier: l.identifier,
+          user_name: l.name,
+          user_phone_number: l.phone,
+        }));
+      if (rows.length) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob(
+            [
+              Papa.unparse(rows, {
+                escapeFormulae: /^[=\-@\t\r]|^\+(?![1-9]\d{7,14}$)/,
+              }),
+            ],
+            { type: "text/csv;charset=utf-8" },
+          ),
+        );
+        a.download = "sarvam-cohort.csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      setError(
+        rows.length +
+          " exported · " +
+          (selected.length - rows.length) +
+          " excluded by do-not-call preferences.",
+      );
+    } catch {
+      setError("Could not verify do-not-call preferences. No CSV exported.");
+    } finally {
+      setBusy(false);
+    }
+  }
   function update(patch: Partial<Campaign>) {
     setCampaigns((all) =>
       all.map((c) => (c.id === current?.id ? { ...c, ...patch } : c)),
@@ -208,7 +270,7 @@ export function CampaignPanel({
         {stage < 2 ? (
           <a
             download="saarthi-leads.csv"
-            href="data:text/csv;charset=utf-8,name%2Cphone%0D%0A"
+            href="data:text/csv;charset=utf-8,name%2Cphone%2Cuser_identifier%0D%0A"
           >
             <Download size={15} />
             CSV template
@@ -468,35 +530,46 @@ export function CampaignPanel({
           )}
           <header>
             <small>{agent}</small>
-            <button
-              className="action primary"
-              disabled={!demo || !selected.length || busy || !workflow}
-              onClick={() => {
-                if (!demo || !selected.length) return;
-                setCampaigns((all) => [
-                  {
-                    agent,
-                    goal,
-                    leads: selected,
-                    start: beat,
-                    id: crypto.randomUUID(),
-                  },
-                  ...all,
-                ]);
-                setSheet(undefined);
-                create(false);
-              }}
-            >
-              <PhoneCall size={16} />
-              Start calling
-            </button>
+            {!demo ? (
+              <button
+                className="action primary"
+                disabled={!selected.length || busy}
+                onClick={exportCohort}
+              >
+                <Download size={16} />
+                Export cohort CSV
+              </button>
+            ) : (
+              <button
+                className="action primary"
+                disabled={!demo || !selected.length || busy || !workflow}
+                onClick={() => {
+                  if (!demo || !selected.length) return;
+                  setCampaigns((all) => [
+                    {
+                      agent,
+                      goal,
+                      leads: selected,
+                      start: beat,
+                      id: crypto.randomUUID(),
+                    },
+                    ...all,
+                  ]);
+                  setSheet(undefined);
+                  create(false);
+                }}
+              >
+                <PhoneCall size={16} />
+                Start calling
+              </button>
+            )}
           </header>
         </>
       )}
       <small>
         {demo
           ? "Simulation only · no numbers dialed. Refreshing clears this session’s queues."
-          : "Connect an outbound provider to place calls."}
+          : "Export checks received do-not-call flags. Upload the cohort in Sarvam to schedule calls."}
       </small>
     </section>
   );

@@ -61,7 +61,17 @@ export function Workspace(props: Props) {
   const visible = calls.filter(
     (c) =>
       (filter === "All" || c.status === filter) &&
-      matches([c.caller, c.agent, transcript(c)].join(" ")),
+      matches(
+        [
+          c.caller,
+          c.agent,
+          c.details?.facilityId,
+          c.details?.phone,
+          c.details?.summary,
+          c.details?.outcome,
+          transcript(c),
+        ].join(" "),
+      ),
   );
   const current = visible.find((c) => c.id === selected) ?? visible[0];
   const agents = report.agents.filter(
@@ -315,7 +325,12 @@ export function Workspace(props: Props) {
               <h3>
                 {current.agent} · {current.status}
               </h3>
-              <Conversation call={current} full />
+              {current.details && <Outcome details={current.details} />}
+              {current.details && !current.transcript.length ? (
+                <p>Transcript unavailable for this attempt.</p>
+              ) : (
+                <Conversation call={current} full />
+              )}
               <Playback
                 demo={!!report.demo}
                 key={playbackId + ":" + query + ":" + filter}
@@ -472,5 +487,41 @@ function Training({ report, refresh }: Props) {
         ))}
       </section>
     </div>
+  );
+}
+
+function Outcome({ details: d }: { details: NonNullable<Call["details"]> }) {
+  return (
+    <section className="outcome">
+      <header>
+        <strong>
+          {d.dnd
+            ? "Do not call"
+            : (d.outcome || d.connectivity || "Call details").replaceAll(
+                "_",
+                " ",
+              )}
+        </strong>
+        <small>
+          {d.direction} · v{d.version} · {d.duration}s
+        </small>
+      </header>
+      <p>
+        {[d.facilityId, d.phone, "Attempt " + (d.retry + 1)]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {d.summary && <p>{d.summary}</p>}
+      {d.callback && !d.dnd && <strong>Callback · {d.callback}</strong>}
+      {d.failure && <p>{d.failure}</p>}
+      {d.nextAction && !d.dnd && (
+        <p>Next action · {d.nextAction.replaceAll("_", " ")}</p>
+      )}
+      {d.recording && (
+        <a href={d.recording} target="_blank" rel="noreferrer">
+          Open recording ↗
+        </a>
+      )}
+    </section>
   );
 }

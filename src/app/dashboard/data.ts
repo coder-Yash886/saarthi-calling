@@ -2,6 +2,24 @@ export type Counts = { total: number; resolved: number; escalated: number };
 export type Call = {
   id: string;
   clip?: string;
+  details?: {
+    direction: string;
+    version: number;
+    phone: string;
+    facility: string;
+    facilityId: string;
+    outcome: string;
+    summary: string;
+    callback: string;
+    dnd: boolean;
+    recording: string;
+    retry: number;
+    duration: number;
+    failure: string;
+    nextAction: string;
+    connectivity: string;
+    interaction: string;
+  };
   agent: string;
   caller: string;
   status: string;
@@ -10,7 +28,7 @@ export type Call = {
 };
 export type Report = {
   hasCalls?: boolean;
-  account?: { name:string; email:string };
+  account?: { name: string; email: string };
   demo?: boolean;
 
   monthly: (Counts & { m: number })[];

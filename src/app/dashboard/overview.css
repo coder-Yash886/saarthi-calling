@@ -1697,3 +1697,6 @@
   width: 100%;
 }
 .campaign-progress {grid-template-columns:minmax(0,1fr)}
+.studio .outcome {display:grid;gap:9px;padding:16px;border-radius:14px;background:var(--sky)}
+.studio .outcome header {flex-wrap:wrap;text-transform:capitalize}
+.studio .outcome a {text-decoration:underline}
