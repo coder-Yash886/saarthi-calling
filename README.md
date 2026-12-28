@@ -41,7 +41,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 2. Copy `.env.example` to `.env.local` and set `DATABASE_URL` to your connection URL. Keep this file private. Set `MYSQL_SSL=true` for a TLS-enabled hosted database.
 3. Restart the Next.js server and visit `/api/health/database`. A connected database returns HTTP 200. Missing or invalid configuration returns HTTP 503.
 
-The server-side pool is available through `getDatabase()` in `src/lib/db.ts`. Use parameterized queries for user input. The current sign-in screen remains a UI demo and is not connected to MySQL authentication.
+The server-side pool is available through `getDatabase()` in `src/lib/db.ts`. Use parameterized queries for user input. Dashboard sign-in uses server-side admin credentials and MySQL sessions.
 
 ### Hostinger MySQL
 
@@ -60,3 +60,22 @@ Remove any `NODE_ENV=development` setting from Hostinger's environment variables
 Set `DATABASE_URL` privately in hPanel. Confirm the GitHub repository and
 `master` branch in Hostinger match this project, then redeploy and check the
 new commit ID in Deployments.
+
+### Calling dashboard
+
+Apply `database/calling.sql` once on an empty MySQL database. Provide a private
+`ADMIN_EMAIL` and unique `ADMIN_PASSWORD` in the server environment. The
+dashboard reads call activity every 10 seconds. The dialer and other legacy
+CRM pages still use their existing data sources.
+
+To supply call records, configure a private `CALLING_INGEST_TOKEN` (at least 32
+characters) and have a trusted provider adapter send authenticated JSON to
+`POST /api/calling/events` with `Authorization: Bearer <token>`. Send the
+complete snapshot for each update, including a stable string `id`, `agent`,
+`caller`, UTC ISO timestamps `startedAt` and `updatedAt` ending in Z, and
+`status` (listening, understanding, responding, resolved, escalated or missed).
+Optional `transcript` is a list of [speaker, message] pairs with speaker
+`caller` or `agent`. Optional `scores` contains five numbers from 0 to 100
+for understanding, speed, accuracy, resolution and response, in order.
+Live status requires updates at least every 90 seconds. Reporting uses IST.
+Training notes are saved for human review. They do not retrain a model.

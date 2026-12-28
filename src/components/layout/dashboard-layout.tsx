@@ -16,6 +16,7 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = usePathname();
   const [mobileSidebar, setMobileSidebar] = React.useState(false);
+  if (pathname === "/dashboard") return <>{children}</>;
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">

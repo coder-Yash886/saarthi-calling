@@ -1,0 +1,31 @@
+export type Counts = { total: number; resolved: number; escalated: number };
+export type Call = {
+  agent: string;
+  caller: string;
+  status: string;
+  elapsed: number;
+  transcript: [string, string][];
+};
+export type Report = {
+  monthly: (Counts & { m: number })[];
+  previous: Counts;
+  agents: (Counts & { agent: string; active: number })[];
+  active: Call[];
+  recent: Call[];
+  quality: number[];
+  heat: { d: number; h: number; n: number }[];
+  notes: { id: number; note: string }[];
+};
+export const monthNames =
+  "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+export function series(report: Report) {
+  return monthNames.map((month, i) => {
+    const row = report.monthly.find((r) => r.m === i + 1);
+    return {
+      month,
+      total: Number(row?.total || 0),
+      resolved: Number(row?.resolved || 0),
+      escalated: Number(row?.escalated || 0),
+    };
+  });
+}

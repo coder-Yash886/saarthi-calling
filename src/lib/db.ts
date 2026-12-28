@@ -21,7 +21,7 @@ export function getDatabase(): Pool {
     connectionLimit: 5,
     connectTimeout: 10000,
     enableKeepAlive: true,
-    ...(process.env.MYSQL_SSL === "true" ? { ssl: { rejectUnauthorized: true } } : {}),
+    ...(process.env.MYSQL_SSL === "true" ? { ssl: { rejectUnauthorized: true, verifyIdentity: true } } : {}),
   });
   globalDb.mysqlPool = pool;
   return pool;

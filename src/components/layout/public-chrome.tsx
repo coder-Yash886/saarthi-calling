@@ -9,7 +9,7 @@ import { VisualEffects } from "./visual-effects";
 export function PublicChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  if (pathname === "/login" || pathname === "/" || pathname === "/saarthi-calling") return <>{children}</>;
+  if (pathname === "/dashboard" || pathname === "/login" || pathname === "/" || pathname === "/saarthi-calling") return <>{children}</>;
 
   if (pathname?.startsWith("/dashboard")) {
     return <><VisualEffects />{children}</>;

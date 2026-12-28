@@ -18,7 +18,7 @@ export default function LoginPage() {
   const search = useSyncExternalStore(() => () => {}, () => window.location.search, () => "");
   const resetDone = new URLSearchParams(search).get("reset") === "success";
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid work email.");
@@ -28,7 +28,11 @@ export default function LoginPage() {
       setError("Please enter your password.");
       return;
     }
-    router.push("/dashboard");
+    try {
+      const result = await fetch("/api/calling/session", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.trim(),password})});
+      if (result.ok) router.replace("/dashboard");
+      else setError(result.status === 401 ? "Email or password is incorrect." : "Sign-in unavailable. Please try again.");
+    } catch { setError("Unable to connect. Please try again."); }
   }
 
   return <div className="ks-landing calling sc-login">
