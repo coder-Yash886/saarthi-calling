@@ -600,3 +600,365 @@
     padding: 6px;
   }
 }
+.demo-mark {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+}
+.agent em[data-idle="true"] {
+  background: #fff0de;
+  color: #a45609;
+}
+.studio .metric > div svg {
+  width: 57%;
+}
+.studio .metric > div span {
+  font-weight: 500;
+}
+.studio .matrix > div:last-child {
+  font-size: clamp(9px, 0.75vw, 14px);
+}
+@media (min-width: 1151px) {
+  .studio {
+    --gap: clamp(6px, 0.46vw, 12px);
+    --pad: 1.8vw;
+  }
+  .studio .mast {
+    min-height: 7.6vw;
+  }
+  .board {
+    min-height: calc(100svh - 9.6vw);
+    grid-template-columns: 3fr 1.57fr;
+  }
+  .studio .mast nav {
+    gap: 2px;
+  }
+  .studio .mast nav button {
+    padding: 1vw 1.73vw;
+  }
+  .studio .dc .square {
+    width: 2.55vw;
+    height: 2.55vw;
+  }
+  .studio .metric {
+    padding-right: 1.1vw;
+  }
+  .studio .metric > div {
+    padding-right: 0.7vw;
+  }
+  .studio .metric > div svg {
+    max-height: 9.5vh;
+  }
+  .studio .people,
+  .studio .ongoing {
+    padding-top: 1.05vw;
+  }
+  .studio .ongoing {
+    padding-bottom: 1vw;
+    padding-inline: 1.2vw;
+  }
+  .studio .ongoing header {
+    padding-left: 0.55vw;
+  }
+  .studio .people header {
+    margin-bottom: 6px;
+  }
+  .studio .heat header {
+    justify-content: flex-start;
+    gap: 1.4vw;
+  }
+  .studio .keys {
+    gap: 0.7vw;
+  }
+  .studio .matrix {
+    gap: 4px;
+    margin-top: 1.65vw;
+  }
+  .studio .matrix > div {
+    gap: 4px;
+  }
+  .studio .metric h2,
+  .studio .heat h2 {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 1150px) {
+  .studio .heat header {
+    flex-wrap: wrap;
+  }
+  .studio .heat .keys {
+    gap: 4px;
+  }
+}
+.messages .customer {
+  text-align: left;
+}
+.messages .agent {
+  font-size: inherit;
+}
+.studio .messages p {
+  text-align: left;
+  padding: 9px 13px;
+}
+.studio .ongoing .messages {
+  font-size: clamp(11px, 0.85vw, 15px);
+  padding: 10px;
+  gap: 8px;
+}
+.studio .ongoing .phases {
+  margin: 2px 0 9px;
+}
+.studio .ongoing .phases span {
+  padding-block: 4px;
+  border-radius: 7px;
+}
+.studio .caller h2 {
+  margin-block: 3px;
+}
+.studio .voice svg {
+  height: min(110%, 260px);
+}
+.studio .voice strong {
+  font-size: clamp(15px, 11cqh, 24px);
+}
+.studio .monthly .recharts-default-tooltip {
+  min-width: 148px;
+  font-size: 13px;
+}
+.studio .monthly .recharts-tooltip-label {
+  font-size: 15px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+}
+.studio .monthly .recharts-tooltip-item {
+  display: flex !important;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px !important;
+}
+.studio .monthly .recharts-tooltip-item-name {
+  color: var(--muted);
+}
+.studio .monthly .recharts-tooltip-item-separator {
+  display: none;
+}
+.work > header {
+  margin: 8px 0 22px;
+  flex-wrap: wrap;
+}
+.work h1 {
+  font-size: clamp(23px, 2vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.work-grid,
+.work-grid > div {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.work-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr);
+  align-items: start;
+}
+.work-grid .dc {
+  gap: 15px;
+}
+.work-grid .dc > header {
+  flex-wrap: wrap;
+}
+.work-grid p,
+.work header > span,
+.record small {
+  color: var(--muted);
+}
+.reports {
+  grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+}
+.reports .monthly,
+.reports .performance,
+.reports .heat {
+  height: clamp(290px, 36vh, 460px);
+}
+.work table {
+  width: 100%;
+  font-size: clamp(11px, 1vw, 15px);
+  text-align: right;
+}
+.work :is(th, td) {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.work :is(th, td):first-child {
+  text-align: left;
+}
+.work .record,
+.work .action,
+.work .finder,
+.numbers {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 13px;
+  padding: 12px;
+  background: var(--sky);
+  color: var(--ink);
+}
+.work .finder {
+  flex: 1;
+  min-width: 135px;
+  color: var(--muted);
+}
+.finder input {
+  min-width: 0;
+  width: 100%;
+  outline: none;
+}
+.work .finder:focus-within {
+  outline: 2px solid var(--blue);
+}
+.work .record {
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.record b {
+  padding: 9px 14px;
+  background: var(--surface);
+  border-radius: 50%;
+}
+.record small {
+  display: block;
+  margin-top: 3px;
+}
+.record em,
+.record svg {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  font-style: normal;
+  text-transform: capitalize;
+}
+.work .record:is(:hover, [aria-pressed="true"]),
+.work .action:hover {
+  border-color: var(--blue);
+  background: var(--sky);
+}
+.work .action {
+  padding: 10px 15px;
+  border: 1px solid var(--rule);
+  font-size: 13px;
+}
+.work > header .action,
+.work .action.primary {
+  background: var(--ink);
+  color: var(--surface);
+}
+.work button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.work .numbers {
+  justify-content: space-around;
+  font-size: 12px;
+}
+.numbers strong {
+  display: block;
+  font-size: 22px;
+}
+.work progress {
+  accent-color: var(--blue);
+  width: 100%;
+}
+.work .messages {
+  background: #8bbcff40;
+  max-height: 55vh;
+}
+.work .messages p {
+  color: #122b50;
+}
+.work .monitor .voice {
+  min-height: 230px;
+  margin: 0;
+}
+.work .monitor h3 {
+  text-align: center;
+  text-transform: capitalize;
+}
+.work details {
+  border-top: 1px solid var(--rule);
+  padding: 10px 0;
+}
+.work summary {
+  padding: 8px 0;
+}
+.work .dc {
+  overflow-wrap: anywhere;
+}
+.work textarea {
+  resize: vertical;
+}
+@media (max-width: 980px) {
+  .work-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .work {
+    padding-bottom: 28px;
+  }
+}
+@media (max-width: 680px) {
+  .studio .heat header {
+    flex-wrap: wrap;
+  }
+  .studio .matrix > div:last-child {
+    font-size: 8px;
+  }
+  .studio .board .monthly .recharts-default-tooltip {
+    min-width: 120px;
+    font-size: 11px;
+  }
+  .studio .ongoing .messages {
+    font-size: 12px;
+  }
+  .work .finder {
+    font-size: 12px;
+  }
+  .work .action {
+    padding: 9px;
+  }
+  .work .numbers {
+    font-size: 11px;
+  }
+}
+.studio .work blockquote {
+  padding: 16px;
+  border-left: 3px solid var(--blue);
+  background: var(--sky);
+  border-radius: 4px 14px 14px 4px;
+}
+.studio .work select[aria-label="Practice conversation"] {
+  margin: 0;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid var(--rule);
+}
+@media (min-width: 981px) {
+  .studio .board .voice {
+    min-height: 122px;
+  }
+  .studio .board .messages {
+    max-height: 138px;
+  }
+  .studio .board .ongoing {
+    min-height: 0;
+  }
+  .studio .board .agent-list .agent {
+    padding-block: 6px;
+  }
+}

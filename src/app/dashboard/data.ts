@@ -1,5 +1,6 @@
 export type Counts = { total: number; resolved: number; escalated: number };
 export type Call = {
+  id: string;
   agent: string;
   caller: string;
   status: string;
@@ -7,9 +8,12 @@ export type Call = {
   transcript: [string, string][];
 };
 export type Report = {
+  hasCalls?: boolean;
+  demo?: boolean;
+
   monthly: (Counts & { m: number })[];
   previous: Counts;
-  agents: (Counts & { agent: string; active: number })[];
+  agents: (Counts & { agent: string; role?: string; active: number })[];
   active: Call[];
   recent: Call[];
   quality: number[];

@@ -14,7 +14,7 @@ const period =
 const counts =
   "COUNT(*) AS total, SUM(status='resolved') AS resolved, SUM(status='escalated') AS escalated";
 const fields =
-  "agent,caller,status,transcript, TIMESTAMPDIFF(SECOND,started_at,UTC_TIMESTAMP()) AS elapsed";
+  "call_id AS id,agent,caller,status,transcript, TIMESTAMPDIFF(SECOND,started_at,UTC_TIMESTAMP()) AS elapsed";
 export async function GET(req: Request) {
   try {
     if (!(await authorized())) return response({}, 401);
@@ -22,38 +22,49 @@ export async function GET(req: Request) {
     if (!Number.isInteger(year) || year < 2000 || year > 2200)
       return response({}, 400);
     const range = [year + "-01-01", year + 1 + "-01-01"];
-    const [monthly, previous, heat, agents, active, recent, quality, notes] =
-      await Promise.all([
-        rows(
-          `SELECT MONTH(${localTime}) AS m,${counts} FROM sc_calls WHERE ${period} GROUP BY m`,
-          range,
-        ),
-        rows(`SELECT ${counts} FROM sc_calls WHERE ${period}`, [
-          year - 1 + "-01-01",
-          range[0],
-        ]),
-        rows(
-          `SELECT DAYOFWEEK(${localTime}) AS d,HOUR(${localTime}) AS h,COUNT(*) AS n FROM sc_calls WHERE ${period} GROUP BY d,h`,
-          range,
-        ),
-        rows(
-          `SELECT agent,${counts},MAX(${live}) AS active FROM sc_calls WHERE ${period} GROUP BY agent ORDER BY total DESC LIMIT 50`,
-          range,
-        ),
-        rows(
-          `SELECT ${fields} FROM sc_calls WHERE ${live} ORDER BY updated_at DESC LIMIT 20`,
-        ),
-        rows(
-          `SELECT ${fields} FROM sc_calls WHERE ${period} ORDER BY updated_at DESC LIMIT 20`,
-          range,
-        ),
-        rows(
-          `SELECT ${[0, 1, 2, 3, 4].map((i) => "AVG(JSON_EXTRACT(scores,'$[" + i + "]')+0) AS q" + i).join(",")} FROM sc_calls WHERE scores IS NOT NULL AND ${period}`,
-          range,
-        ),
-        rows("SELECT id,note FROM sc_training ORDER BY id DESC LIMIT 20"),
-      ]);
+    const [
+      monthly,
+      previous,
+      heat,
+      agents,
+      active,
+      recent,
+      quality,
+      notes,
+      presence,
+    ] = await Promise.all([
+      rows(
+        `SELECT MONTH(${localTime}) AS m,${counts} FROM sc_calls WHERE ${period} GROUP BY m`,
+        range,
+      ),
+      rows(`SELECT ${counts} FROM sc_calls WHERE ${period}`, [
+        year - 1 + "-01-01",
+        range[0],
+      ]),
+      rows(
+        `SELECT DAYOFWEEK(${localTime}) AS d,HOUR(${localTime}) AS h,COUNT(*) AS n FROM sc_calls WHERE ${period} GROUP BY d,h`,
+        range,
+      ),
+      rows(
+        `SELECT agent,${counts},MAX(${live}) AS active FROM sc_calls WHERE ${period} GROUP BY agent ORDER BY total DESC LIMIT 50`,
+        range,
+      ),
+      rows(
+        `SELECT ${fields} FROM sc_calls WHERE ${live} ORDER BY updated_at DESC LIMIT 20`,
+      ),
+      rows(
+        `SELECT ${fields} FROM sc_calls WHERE ${period} ORDER BY updated_at DESC LIMIT 20`,
+        range,
+      ),
+      rows(
+        `SELECT ${[0, 1, 2, 3, 4].map((i) => "AVG(JSON_EXTRACT(scores,'$[" + i + "]')+0) AS q" + i).join(",")} FROM sc_calls WHERE scores IS NOT NULL AND ${period}`,
+        range,
+      ),
+      rows("SELECT id,note FROM sc_training ORDER BY id DESC LIMIT 20"),
+      rows("SELECT 1 FROM sc_calls LIMIT 1"),
+    ]);
     const format = (r: RowDataPacket) => ({
+      id: r.id,
       agent: r.agent,
       caller: r.caller,
       status: r.status,
@@ -64,6 +75,7 @@ export async function GET(req: Request) {
           : r.transcript,
     });
     return response({
+      hasCalls: presence.length > 0,
       monthly,
       previous: previous[0],
       heat,
