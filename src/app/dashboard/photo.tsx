@@ -34,8 +34,7 @@ export function PhotoEditor({
   function save(url: string) {
     try {
       const key = "ks-photo:" + email;
-      if (url) localStorage.setItem(key, url);
-      else localStorage.removeItem(key);
+      localStorage.setItem(key, url);
       update(url);
       setImage(undefined);
       message(url ? "Photo saved on this browser." : "Photo removed.");

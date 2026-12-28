@@ -1455,3 +1455,78 @@
     max-width: 115px;
   }
 }
+
+.studio.waiting {
+  min-height: 100svh;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(
+    ellipse at center,
+    var(--surface),
+    var(--sky) 76%
+  );
+}
+.workspace-orbit {
+  width: 104px;
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 2px var(--rule),
+    0 12px 44px #3183ff21;
+  margin-bottom: 12px;
+}
+.workspace-orbit img {
+  border-radius: 50%;
+  background: white;
+  padding: 2px;
+}
+.workspace-orbit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 20%, #36cbb6 68%, #387ff8);
+  mask: radial-gradient(closest-side, transparent 93%, black 95%);
+}
+.waiting strong {
+  font-size: clamp(17px, 2vw, 21px);
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+.workspace-wave {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  gap: 4px;
+}
+.workspace-wave i {
+  width: 3px;
+  border-radius: 10px;
+  background: linear-gradient(#4291ff, #28beaf);
+}
+.studio.waiting button {
+  background: #176f6f;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 12px;
+}
+.studio .identity .portrait[style*="/api/calling/avatar"],
+.studio .profile-tab span:first-child[style*="/api/calling/avatar"] {
+  background-size: 150%;
+  background-position: 65% 30%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-orbit::before {
+    animation: ks-spin 1.5s linear infinite;
+  }
+  .workspace-wave i {
+    animation: ks-wave 1s ease-in-out infinite alternate;
+  }
+  .waiting strong {
+    animation: workspace-in 0.24s ease-out;
+  }
+}

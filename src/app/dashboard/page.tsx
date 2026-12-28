@@ -111,11 +111,20 @@ export default function DashboardOverview() {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const controller = new AbortController();
+    let pending = false;
     async function load() {
+      if (pending) return;
+      pending = true;
       try {
         const res = await fetch(
           "/api/calling?year=" + (year || new Date().getFullYear()),
-          { signal: controller.signal, cache: "no-store" },
+          {
+            signal: AbortSignal.any([
+              controller.signal,
+              AbortSignal.timeout(15000),
+            ]),
+            cache: "no-store",
+          },
         );
         if (res.status === 401) {
           router.replace("/login");
@@ -127,7 +136,9 @@ export default function DashboardOverview() {
           setReport(data);
           try {
             setPhoto(
-              localStorage.getItem("ks-photo:" + data.account.email) ?? "",
+              localStorage.getItem("ks-photo:" + data.account.email) ??
+                data.account.photo ??
+                "",
             );
             setAlias(
               localStorage.getItem("ks-profile:" + data.account.email) ?? "",
@@ -138,6 +149,8 @@ export default function DashboardOverview() {
       } catch {
         if (!controller.signal.aborted)
           setError("Unable to refresh call data. Retrying…");
+      } finally {
+        pending = false;
       }
     }
     load();
@@ -174,7 +187,37 @@ export default function DashboardOverview() {
   if (!live)
     return (
       <div className="studio waiting" role="status">
-        {error || "Loading your workspace…"}
+        <div className="workspace-orbit" aria-hidden="true">
+          <Image
+            src="/images/karya-saarthi-logo.png"
+            width={64}
+            height={64}
+            alt=""
+            unoptimized
+          />
+        </div>
+        <strong>{error || "Loading your workspace…"}</strong>
+        {error ? (
+          <button
+            onClick={() => {
+              setError("");
+              refresh((n) => n + 1);
+            }}
+          >
+            Retry now
+          </button>
+        ) : (
+          <div className="workspace-wave" aria-hidden="true">
+            {[6, 11, 18, 12, 25, 15, 9, 20, 12, 7, 14, 8, 5].map(
+              (height, i) => (
+                <i
+                  key={i}
+                  style={{ height, animationDelay: i * -0.09 + "s" }}
+                />
+              ),
+            )}
+          </div>
+        )}
       </div>
     );
   const account = live.account ?? { name: "Karya Saarthi", email: "" };

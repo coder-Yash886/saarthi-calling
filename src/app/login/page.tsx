@@ -14,6 +14,7 @@ export default function LoginPage() {
   const signed = useSignedIn();
   useEffect(() => { if (signed) router.replace("/dashboard"); }, [signed, router]);
   const [email, setEmail] = useState("");
+  const [busy,setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [provider, setProvider] = useState("");
@@ -31,11 +32,12 @@ export default function LoginPage() {
       setError("Please enter your password.");
       return;
     }
+    setBusy(true);
     try {
-      const result = await fetch("/api/calling/session", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.trim(),password})});
+      const result = await fetch("/api/calling/session", {signal:AbortSignal.timeout(15000),method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.trim(),password})});
       if (result.ok) router.replace("/dashboard");
       else setError(result.status === 401 ? "Email or password is incorrect." : "Sign-in unavailable. Please try again.");
-    } catch { setError("Unable to connect. Please try again."); }
+    } catch { setError("Unable to connect. Please try again."); } finally { setBusy(false); }
   }
 
   return <div className="ks-landing calling sc-login">
@@ -67,7 +69,7 @@ export default function LoginPage() {
           </div>
           <Link className="sc-forgot" href="/forgot-password">Forgot password?</Link>
           {error && <p className="sc-login-error" role="alert">{error}</p>}
-          <button className="sc-login-submit" type="submit">Sign in <ArrowRight size={19}/></button>
+          <button className="sc-login-submit" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"} <ArrowRight size={19}/></button>
         </form>
         <div className="sc-login-methods">
           <div className="sc-login-divider"><span>More sign-in options</span></div>

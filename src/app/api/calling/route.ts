@@ -78,6 +78,7 @@ export async function GET(req: Request) {
       hasCalls: presence.length > 0,
       account: {
         name: process.env.ADMIN_NAME || "Karya Saarthi",
+        photo: process.env.NODE_ENV === "development" && process.env.LOCAL_PROFILE_PHOTO === "true" ? "/api/calling/avatar" : "",
         email: process.env.ADMIN_EMAIL,
       },
       monthly,
