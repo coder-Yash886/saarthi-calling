@@ -1530,3 +1530,170 @@
     animation: workspace-in 0.24s ease-out;
   }
 }
+
+.studio .reports .heat {
+  height: auto;
+  min-height: clamp(290px, 36vh, 460px);
+  gap: 18px;
+}
+.studio .reports .matrix {
+  margin: 0;
+  grid-template-rows: repeat(7, minmax(1.45em, 1fr)) auto;
+}
+.studio .matrix > div {
+  grid-template-columns: 3em repeat(11, minmax(0, 1fr));
+  white-space: nowrap;
+}
+.studio .matrix > div:last-child {
+  font-size: clamp(9px, 0.77vw, 13px);
+}
+@media (max-width: 680px) {
+  .studio .matrix > div {
+    grid-template-columns: 26px repeat(11, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .studio .matrix > div:last-child {
+    font-size: clamp(7px, 2vw, 9px);
+  }
+}
+.import-panel a,
+.csv-drop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.import-panel a {
+  color: var(--ink);
+}
+.csv-drop {
+  position: relative;
+  cursor: pointer;
+  flex-direction: column;
+  padding: 25px 10px;
+  border: 1px dashed #779bce;
+  background: #478eff0a;
+  border-radius: 14px;
+  transition: background 0.2s;
+}
+.csv-drop:hover,
+.csv-drop:focus-within {
+  background: #478eff1a;
+  border-color: var(--blue);
+}
+.csv-drop svg {
+  color: var(--blue);
+}
+.studio .csv-drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.import-panel small,
+.lead-preview header span:last-child {
+  color: var(--muted);
+}
+.lead-preview {
+  overflow: auto;
+  max-height: 165px;
+}
+.lead-preview header {
+  border-top: 1px solid var(--rule);
+  padding: 9px 4px;
+  font-size: 13px;
+}
+.campaign-progress {
+  display: grid;
+  gap: 12px;
+}
+.campaign-progress header {
+  flex-wrap: wrap;
+}
+.campaign-steps,
+.column-map {
+  display: flex;
+  gap: 8px;
+}
+.campaign-steps span,
+.column-map label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.campaign-steps span {
+  border-top: 3px solid var(--rule);
+  padding-top: 6px;
+  color: var(--muted);
+}
+.campaign-steps span[data-done="true"] {
+  border-color: #35b798;
+}
+.campaign-steps span[aria-current] {
+  border-color: var(--blue);
+  font-weight: 700;
+  color: var(--ink);
+}
+.column-map select,
+.goal select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.call-snippet,
+.lead-preview header[data-active="true"] {
+  background: #478eff16;
+  border-radius: 12px;
+  padding: 12px;
+}
+.call-snippet p {
+  margin-top: 5px;
+}
+.lead-preview label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 4px;
+  border-top: 1px solid var(--rule);
+}
+.studio .lead-preview input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+}
+.lead-preview small {
+  display: block;
+  margin-left: auto;
+}
+@media (max-width: 520px) {
+  .campaign-steps span {
+    font-size: 10px;
+  }
+  .campaign-steps {
+    gap: 4px;
+  }
+}
+.studio .campaign-progress progress {
+  appearance: none;
+  height: 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: var(--rule);
+}
+.campaign-progress progress::-webkit-progress-bar {background: var(--rule)}
+.campaign-progress progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--blue), #32bea7);
+  border-radius: inherit;
+}
+.studio .campaign-progress input[type="search"] {
+  background: var(--sky);
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  padding: 10px 14px;
+  min-width: 0;
+  width: 100%;
+}
+.campaign-progress {grid-template-columns:minmax(0,1fr)}

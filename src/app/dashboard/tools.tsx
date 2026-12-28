@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Play, Square, ListMusic, FlaskConical } from "lucide-react";
+import { Play, Square, ListMusic } from "lucide-react";
 import type { Call, Report } from "./data";
 export function Playback({
   demo,
@@ -44,6 +44,7 @@ export function Playback({
       c.transcript.map(([speaker, line], index) => ({
         index,
         id: c.id,
+        clip: c.clip ?? c.id,
         speaker,
         line,
         caller: c.caller,
@@ -88,7 +89,7 @@ export function Playback({
         const key =
           ({ 0: "intro", 5: "thanks", 6: "closing" } as Record<number, string>)[
             item.index
-          ] ?? item.id + "-" + item.index;
+          ] ?? item.clip + "-" + item.index;
         player.src = "/call-preview/" + key + ".mp3";
         player.onended = () => next(i + 1);
         player.play().catch(unavailable);
@@ -147,80 +148,5 @@ export function Rates({ agents }: { agents: Agent[] }) {
       })}
       {!agents.length && <p>No calls recorded yet.</p>}
     </div>
-  );
-}
-export function Checks({ calls }: { calls: Call[] }) {
-  const [results, run] = useState<string[]>([]);
-  function test() {
-    const complete = calls.filter((c) =>
-      ["resolved", "escalated"].includes(c.status),
-    );
-    const checks: [string, Call[], (c: Call) => boolean][] = [
-      [
-        "AI introduction",
-        calls,
-        (c) =>
-          c.transcript[0]?.[0] === "agent" &&
-          /\bAI\b/i.test(c.transcript[0][1]),
-      ],
-      [
-        "Reply after customer request",
-        complete,
-        (c) =>
-          c.transcript.some(
-            ([speaker], i) =>
-              speaker === "caller" &&
-              c.transcript
-                .slice(i + 1)
-                .some(([s, t]) => s === "agent" && t.trim()),
-          ),
-      ],
-      [
-        "Explicit handover",
-        complete.filter((c) => c.status === "escalated"),
-        (c) =>
-          c.transcript.some(
-            ([s, t]) => s === "agent" && /connect|transfer|hand over/i.test(t),
-          ),
-      ],
-    ];
-    run(
-      checks.map(([label, items, check]) => {
-        const failed = items.filter((c) => !check(c));
-        return (
-          label +
-          " · " +
-          (!items.length
-            ? "No eligible calls"
-            : items.length -
-              failed.length +
-              "/" +
-              items.length +
-              " passed" +
-              (failed.length
-                ? " · Review " + failed.map((c) => c.caller).join(", ")
-                : ""))
-        );
-      }),
-    );
-  }
-  return (
-    <section className="dc">
-      <header>
-        <h2>Transcript tests</h2>
-        <button disabled={!calls.length} className="action" onClick={test}>
-          <FlaskConical size={16} />
-          Run tests
-        </button>
-      </header>
-      <small>
-        Checks recent transcripts for AI disclosure, replies and handovers.
-      </small>
-      <div role="status">
-        {results.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </div>
-    </section>
   );
 }

@@ -253,17 +253,9 @@ const scenarios = [
   ],
 ] as const;
 function simulatedCalls(beat: number): Call[] {
-  return scenarios.map(([service, caller, q, a, q2, a2], i) => {
+  return scenarios.map(([service, caller], i) => {
     const step = (beat + i * 5) % 12;
-    const transcript: Call["transcript"] = [
-      ["agent", "Hello, I’m Saarthi, an AI assistant. How can I help?"],
-      ["caller", q],
-      ["agent", a],
-      ["caller", q2],
-      ["agent", a2],
-      ["caller", "Yes, please. Thank you."],
-      ["agent", "You’re welcome. I’ll send the details shortly."],
-    ];
+    const transcript = workflows[i].lines;
     return {
       id: "sim-" + i,
       agent: services[service][0],
@@ -276,3 +268,34 @@ function simulatedCalls(beat: number): Call[] {
     };
   });
 }
+
+const goals = [
+  "Book an appointment",
+  "Plan a campus collaboration",
+  "Confirm MoU signatories",
+  "Handle invoice requests",
+  "Reschedule a visit",
+  "Organise a workshop",
+  "Renew an agreement",
+  "Help with sign-in",
+  "Guide hospital visitors",
+  "Plan an industry visit",
+  "Update a draft",
+  "Connect to support",
+];
+export const workflows = scenarios.map(
+  ([service, , question, answer, followup, reply], index) => ({
+    agent: services[service][0],
+    goal: goals[index],
+    clip: "sim-" + index,
+    lines: [
+      ["agent", "Hello, I’m Saarthi, an AI assistant. How can I help?"],
+      ["caller", question],
+      ["agent", answer],
+      ["caller", followup],
+      ["agent", reply],
+      ["caller", "Yes, please. Thank you."],
+      ["agent", "You’re welcome. I’ll send the details shortly."],
+    ] as Call["transcript"],
+  }),
+);

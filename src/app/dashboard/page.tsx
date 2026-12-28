@@ -14,13 +14,14 @@ import { Workspace } from "./workspace";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { series, type Report } from "./data";
+import { type Campaign, withCampaigns } from "./campaign";
 import { preview } from "./demo";
 const metrics = ["Incoming Calls", "AI Handled Call", "Human Escalated"];
 const tabs = [
   "Overview",
   "Analytics",
   "Live Calls",
-  "AI Agents",
+  "Saarthi Agents",
   "Conversations",
   "Training",
 ];
@@ -75,7 +76,9 @@ export default function DashboardOverview() {
   const [tab, setTab] = useState("Overview");
   useEffect(() => {
     function sync() {
-      const key = location.hash.slice(1);
+      const key = location.hash
+        .slice(1)
+        .replace(/^ai-agents$/, "saarthi-agents");
       setTab([...tabs, "Profile"].find((t) => slug(t) === key) ?? "Overview");
     }
     sync();
@@ -176,6 +179,7 @@ export default function DashboardOverview() {
       </button>
     );
   }
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [beat, advance] = useState(0);
   const simulating =
     mode === "demo" || (mode === "auto" && live && !live.hasCalls);
@@ -224,7 +228,11 @@ export default function DashboardOverview() {
   const name = alias || account.name;
   const showDemo = mode === "demo" || (mode === "auto" && !live.hasCalls);
   const report = showDemo
-    ? preview(year || new Date().getFullYear(), beat)
+    ? withCampaigns(
+        preview(year || new Date().getFullYear(), beat),
+        campaigns,
+        beat,
+      )
     : live;
   const call = report.active[0];
   const months = series(report);
@@ -320,6 +328,9 @@ export default function DashboardOverview() {
       ) : tab !== "Overview" ? (
         <Workspace
           key={tab + showDemo}
+          campaigns={campaigns}
+          beat={beat}
+          setCampaigns={setCampaigns}
           tab={tab}
           report={report}
           year={year || new Date().getFullYear()}
@@ -390,8 +401,8 @@ export default function DashboardOverview() {
               <Performance report={report} />
               <section className="dc people">
                 <header>
-                  <h2>{showDemo ? "Sarvam Agents" : "Top AI Agents"}</h2>
-                  {expand("AI Agents")}
+                  <h2>Saarthi Agents</h2>
+                  {expand("Saarthi Agents")}
                 </header>
                 <Agents report={report} />
               </section>

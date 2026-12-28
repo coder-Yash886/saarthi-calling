@@ -1,4 +1,5 @@
-import { Playback, Rates, Checks } from "./tools";
+import { CampaignPanel, type CampaignProps } from "./campaign";
+import { Playback, Rates } from "./tools";
 import { useEffect, useState, type ReactNode } from "react";
 import { Download, Search, ArrowUpRight, Play, Square } from "lucide-react";
 import { Heatmap, Performance } from "./charts";
@@ -37,7 +38,7 @@ function transcript(call: Call) {
     )
     .join("\n");
 }
-type Props = {
+type Props = CampaignProps & {
   report: Report;
   tab: string;
   year: number;
@@ -72,7 +73,7 @@ export function Workspace(props: Props) {
   return (
     <main className="work">
       <header>
-        <h1>{report.demo && tab === "AI Agents" ? "Sarvam Agents" : tab}</h1>
+        <h1>{tab}</h1>
         {tab === "Analytics" ? (
           <button
             className="action"
@@ -161,7 +162,7 @@ export function Workspace(props: Props) {
         </div>
       ) : tab === "Training" ? (
         <Training {...props} />
-      ) : tab === "AI Agents" ? (
+      ) : tab === "Saarthi Agents" ? (
         <div className="work-grid">
           <section className="dc">
             <header>
@@ -226,26 +227,12 @@ export function Workspace(props: Props) {
                   other outcomes
                 </small>
               </section>
-              <Checks
+              <CampaignPanel
                 key={agent.agent}
-                calls={report.recent.filter((c) => c.agent === agent.agent)}
+                {...props}
+                agent={agent.agent}
+                demo={!!report.demo}
               />
-              <section className="dc">
-                <h2>Recent conversations</h2>
-                {report.recent
-                  .filter((c) => c.agent === agent.agent)
-                  .map((c) => (
-                    <details key={c.id}>
-                      <summary>
-                        {c.caller} · {c.status}
-                      </summary>
-                      <Conversation call={c} full />
-                    </details>
-                  ))}
-                {!report.recent.some((c) => c.agent === agent.agent) && (
-                  <p>No recent conversations</p>
-                )}
-              </section>
             </div>
           )}
         </div>

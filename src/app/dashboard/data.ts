@@ -1,6 +1,7 @@
 export type Counts = { total: number; resolved: number; escalated: number };
 export type Call = {
   id: string;
+  clip?: string;
   agent: string;
   caller: string;
   status: string;
