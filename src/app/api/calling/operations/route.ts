@@ -1,5 +1,6 @@
 import { currentAccount, response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
+import { ensureSchema, recordAudit } from "@/lib/schema-bootstrap";
 import type { RowDataPacket, ResultSetHeader } from "mysql2";
 
 const stages = ["Hot", "Warm", "Cold", "Converted"];
@@ -21,6 +22,8 @@ export async function GET(req: Request) {
   try {
     const user = await currentAccount();
     if (!user) return response({}, 401);
+    const db = getDatabase();
+    await ensureSchema(db);
     const query = new URL(req.url).searchParams;
     if (query.has("page")) {
       const page = Number(query.get("page")),
@@ -89,6 +92,7 @@ export async function POST(req: Request) {
     const p = await req.json().catch(() => null);
     if (!p) return invalid();
     const db = getDatabase();
+    await ensureSchema(db);
     const forbidden = () =>
       response({ error: "Your role does not allow this action." }, 403);
     if (p.action === "team") {
@@ -130,6 +134,7 @@ export async function POST(req: Request) {
       } finally {
         conn.release();
       }
+      await recordAudit(db, user.email, "team_update", p.email, { role: p.role, approved: p.approved });
       return response({ ok: true });
     }
     if (p.action === "import") {
@@ -187,7 +192,34 @@ export async function POST(req: Request) {
       );
       if (!result.affectedRows)
         return response({ error: "A lead with this phone already exists." }, 409);
+      await recordAudit(db, user.email, "lead_create", p.phone, { id: result.insertId });
       return response({ ok: true, id: result.insertId }, 201);
+    }
+    if (p.action === "opt_out") {
+      if (typeof p.phone !== "string" || !/^\+[1-9]\d{7,14}$/.test(p.phone))
+        return invalid();
+      await db.execute("UPDATE sc_leads SET consent=0 WHERE phone=?", [p.phone]);
+      await recordAudit(db, user.email, "opt_out", p.phone);
+      return response({ ok: true });
+    }
+    if (p.action === "retention_delete") {
+      if (user.role !== "Admin") return forbidden();
+      if (typeof p.phone !== "string" || !/^\+[1-9]\d{7,14}$/.test(p.phone))
+        return invalid();
+      const conn = await db.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.execute("DELETE FROM sc_leads WHERE phone=?", [p.phone]);
+        await conn.execute("DELETE FROM sc_sarvam_attempts WHERE phone=?", [p.phone]);
+        await conn.commit();
+      } catch (e) {
+        await conn.rollback();
+        throw e;
+      } finally {
+        conn.release();
+      }
+      await recordAudit(db, user.email, "retention_delete", p.phone);
+      return response({ ok: true });
     }
     if (!Number.isSafeInteger(p.id)) return invalid();
     if (p.action === "delete_lead") {
@@ -197,6 +229,7 @@ export async function POST(req: Request) {
         [p.id],
       );
       if (!result.affectedRows) return response({ error: "Lead not found." }, 404);
+      await recordAudit(db, user.email, "lead_delete", String(p.id));
       return response({ ok: true });
     }
     if (p.action === "delete_campaign") {
@@ -207,6 +240,7 @@ export async function POST(req: Request) {
       );
       if (!result.affectedRows)
         return response({ error: "Campaign not found." }, 404);
+      await recordAudit(db, user.email, "campaign_delete", String(p.id));
       return response({ ok: true });
     }
     if (p.action === "state") {
@@ -223,27 +257,35 @@ export async function POST(req: Request) {
           { error: "Refresh the queue and check for eligible leads." },
           409,
         );
+      await recordAudit(db, user.email, "campaign_state", String(p.id), { state: p.state });
     } else if (
       p.action === "followup" &&
       (p.date === null ||
         (typeof p.date === "string" && Number.isFinite(Date.parse(p.date))))
     ) {
-      await db.execute("UPDATE sc_leads SET followup=? WHERE id=?", [
-        p.date === null
-          ? null
-          : new Date(p.date).toISOString().slice(0, 19).replace("T", " "),
-        p.id,
-      ]);
+      const [result] = await db.execute<ResultSetHeader>(
+        "UPDATE sc_leads SET followup=? WHERE id=?",
+        [
+          p.date === null
+            ? null
+            : new Date(p.date).toISOString().slice(0, 19).replace("T", " "),
+          p.id,
+        ],
+      );
+      if (!result.affectedRows) return response({ error: "Lead not found." }, 404);
     } else if (p.action === "status" && stages.includes(p.status)) {
-      await db.execute("UPDATE sc_leads SET status=? WHERE id=?", [
-        p.status,
-        p.id,
-      ]);
+      const [result] = await db.execute<ResultSetHeader>(
+        "UPDATE sc_leads SET status=? WHERE id=?",
+        [p.status, p.id],
+      );
+      if (!result.affectedRows) return response({ error: "Lead not found." }, 404);
     } else if (p.action === "consent" && typeof p.consent === "boolean") {
-      await db.execute("UPDATE sc_leads SET consent=? WHERE id=?", [
-        p.consent,
-        p.id,
-      ]);
+      const [result] = await db.execute<ResultSetHeader>(
+        "UPDATE sc_leads SET consent=? WHERE id=?",
+        [p.consent, p.id],
+      );
+      if (!result.affectedRows) return response({ error: "Lead not found." }, 404);
+      await recordAudit(db, user.email, "consent_change", String(p.id), { consent: p.consent });
     } else return invalid();
     return response({ ok: true });
   } catch {

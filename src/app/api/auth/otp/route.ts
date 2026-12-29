@@ -5,8 +5,17 @@ import { digest, matches, response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
 import { sendMail } from "@/lib/mailer";
 import { createOtp, verifyOtp } from "@/lib/otp";
+import { checkRateLimit, clientKey } from "@/lib/rate-limit";
+import { ensureSchema } from "@/lib/schema-bootstrap";
 
 export async function POST(req: Request) {
+  const limit = checkRateLimit(clientKey(req, "otp"), 10, 60_000);
+  if (!limit.allowed) {
+    return Response.json(
+      { error: "Too many OTP requests. Please wait a minute and try again." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds), "Cache-Control": "private, no-store" } },
+    );
+  }
   if (!req.headers.get("content-type")?.startsWith("application/json")) {
     return response({ error: "Unsupported content type." }, 415);
   }
@@ -24,6 +33,7 @@ export async function POST(req: Request) {
   const isAdmin = !!adminEmail && matches(email, adminEmail);
 
   try {
+    await ensureSchema(db);
     if (action === "send") {
       let allowed = isAdmin;
       if (!allowed) {

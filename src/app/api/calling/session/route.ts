@@ -3,11 +3,26 @@ import { cookies } from "next/headers";
 import { authorized, digest, matches, response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
 import { verifyPassword } from "@/lib/calling-password";
+import { checkRateLimit, clientKey } from "@/lib/rate-limit";
+import { ensureSchema, recordAudit } from "@/lib/schema-bootstrap";
 import type { RowDataPacket } from "mysql2";
 export async function POST(req: Request) {
+  const limit = checkRateLimit(clientKey(req, "session"), 20, 60_000);
+  if (!limit.allowed) {
+    return Response.json(
+      { error: "Too many sign-in attempts. Please wait and try again." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds), "Cache-Control": "private, no-store" } },
+    );
+  }
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     return response({}, 415);
   const input = await req.json().catch(() => null);
+  const db = getDatabase();
+  try {
+    await ensureSchema(db);
+  } catch {
+    return response({ error: "Database unavailable" }, 503);
+  }
   const admin =
     matches(input?.email, process.env.ADMIN_EMAIL) &&
     matches(input?.password, process.env.ADMIN_PASSWORD);
@@ -37,7 +52,6 @@ export async function POST(req: Request) {
     }
   }
   const token = (admin ? "" : "member_") + randomBytes(32).toString("hex");
-  const db = getDatabase();
   await db.query("DELETE FROM sc_sessions WHERE expires_at<=UTC_TIMESTAMP()");
   if (admin)
     await db.execute(
@@ -60,6 +74,7 @@ export async function POST(req: Request) {
     path: "/",
     maxAge: 28800,
   });
+  await recordAudit(db, email, "login", admin ? "admin" : "member");
   return response({ ok: true });
 }
 export async function DELETE() {

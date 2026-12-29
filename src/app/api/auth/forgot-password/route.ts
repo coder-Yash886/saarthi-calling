@@ -4,8 +4,17 @@ import { hashPassword } from "@/lib/calling-password";
 import { getDatabase } from "@/lib/db";
 import { sendMail } from "@/lib/mailer";
 import { createOtp, normalizeOtpIdentifier, verifyOtp } from "@/lib/otp";
+import { checkRateLimit, clientKey } from "@/lib/rate-limit";
+import { ensureSchema, recordAudit } from "@/lib/schema-bootstrap";
 
 export async function POST(req: Request) {
+  const limit = checkRateLimit(clientKey(req, "forgot"), 10, 60_000);
+  if (!limit.allowed) {
+    return Response.json(
+      { error: "Too many password reset attempts. Please wait and try again." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds), "Cache-Control": "private, no-store" } },
+    );
+  }
   if (!req.headers.get("content-type")?.startsWith("application/json")) {
     return response({ error: "Unsupported content type." }, 415);
   }
@@ -34,6 +43,7 @@ export async function POST(req: Request) {
   const db = getDatabase();
 
   try {
+    await ensureSchema(db);
     if (step === "send") {
       const [rows] = await db.execute<RowDataPacket[]>(
         "SELECT email FROM sc_accounts WHERE email=?",
@@ -97,6 +107,7 @@ export async function POST(req: Request) {
         identifier,
       ]);
       await db.execute("DELETE FROM sc_member_sessions WHERE email=?", [identifier]);
+      await recordAudit(db, identifier, "password_reset");
       return response({ ok: true });
     }
 

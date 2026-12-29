@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
 import { verifyIntegrationKey } from "@/lib/integration-auth";
+import { ensureSchema } from "@/lib/schema-bootstrap";
 
 const STAGES = ["Hot", "Warm", "Cold", "Converted"];
 const CALL_STATUSES = [
@@ -30,6 +31,7 @@ export async function GET(req: Request) {
 
   try {
     const db = getDatabase();
+    await ensureSchema(db);
     const [[leads], [dnc], [calls]] = await Promise.all([
       db.execute<RowDataPacket[]>(
         "SELECT id, name, phone, status, consent, DATE_FORMAT(followup,'%Y-%m-%dT%H:%i:00Z') AS followup FROM sc_leads WHERE phone=? LIMIT 1",
@@ -114,22 +116,33 @@ export async function POST(req: Request) {
 
   try {
     const db = getDatabase();
-    await db.execute(
-      `INSERT INTO sc_calls (call_id, agent, caller, started_at, updated_at, status, transcript, scores)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
-       ON DUPLICATE KEY UPDATE status=VALUES(status), transcript=VALUES(transcript), updated_at=VALUES(updated_at)`,
-      [id, agent, caller, startedAt, updatedAt, status, JSON.stringify(transcript)],
-    );
+    await ensureSchema(db);
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.execute(
+        `INSERT INTO sc_calls (call_id, agent, caller, started_at, updated_at, status, transcript, scores)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+         ON DUPLICATE KEY UPDATE status=VALUES(status), transcript=VALUES(transcript), updated_at=VALUES(updated_at)`,
+        [id, agent, caller, startedAt, updatedAt, status, JSON.stringify(transcript)],
+      );
 
-    if (
-      typeof body.phone === "string" &&
-      /^\+[1-9]\d{7,14}$/.test(body.phone) &&
-      body.leadStatus
-    ) {
-      await db.execute("UPDATE sc_leads SET status=? WHERE phone=?", [
-        body.leadStatus,
-        body.phone,
-      ]);
+      if (
+        typeof body.phone === "string" &&
+        /^\+[1-9]\d{7,14}$/.test(body.phone) &&
+        body.leadStatus
+      ) {
+        await conn.execute("UPDATE sc_leads SET status=? WHERE phone=?", [
+          body.leadStatus,
+          body.phone,
+        ]);
+      }
+      await conn.commit();
+    } catch (e) {
+      await conn.rollback();
+      throw e;
+    } finally {
+      conn.release();
     }
 
     return response({ ok: true, id }, 201);

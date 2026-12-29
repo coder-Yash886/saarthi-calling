@@ -29,7 +29,7 @@ export type Call = {
 export type Report = {
   due?: number;
   hasCalls?: boolean;
-  account?: { name: string; email: string };
+  account?: { name: string; email: string; role?: string };
   demo?: boolean;
 
   monthly: (Counts & { m: number })[];

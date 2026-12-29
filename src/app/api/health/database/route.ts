@@ -1,14 +1,22 @@
 import { getDatabase } from "@/lib/db";
-
+import { ensureSchema } from "@/lib/schema-bootstrap";
 
 export async function GET() {
   try {
-    await getDatabase().query("SELECT 1");
-    return Response.json({ status: "connected" }, { headers: { "Cache-Control": "no-store" } });
+    const db = getDatabase();
+    await db.query("SELECT 1");
+    await ensureSchema(db);
+    return Response.json(
+      { status: "connected" },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch {
-    return Response.json({ status: "unavailable" }, {
-      status: 503,
-      headers: { "Cache-Control": "no-store" },
-    });
+    return Response.json(
+      { status: "unavailable" },
+      {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
   }
 }

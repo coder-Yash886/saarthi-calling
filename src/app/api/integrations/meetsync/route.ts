@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
 import { verifyIntegrationKey } from "@/lib/integration-auth";
+import { ensureSchema } from "@/lib/schema-bootstrap";
 
 const CALL_STATUSES = [
   "listening",
@@ -22,7 +23,9 @@ export async function GET(req: Request) {
     return response({ error: "Unauthorized" }, 401);
   }
   try {
-    const [followups] = await getDatabase().query<RowDataPacket[]>(
+    const db = getDatabase();
+    await ensureSchema(db);
+    const [followups] = await db.query<RowDataPacket[]>(
       "SELECT id, name, phone, status, consent, DATE_FORMAT(followup,'%Y-%m-%dT%H:%i:00Z') AS followup FROM sc_leads WHERE followup IS NOT NULL ORDER BY followup ASC LIMIT 50",
     );
     return response({ ok: true, followups });
@@ -94,31 +97,42 @@ export async function POST(req: Request) {
 
   try {
     const db = getDatabase();
-    await db.execute(
-      `INSERT INTO sc_calls (call_id, agent, caller, started_at, updated_at, status, transcript, scores)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE status=VALUES(status), transcript=VALUES(transcript), scores=VALUES(scores), updated_at=VALUES(updated_at)`,
-      [
-        id,
-        agent,
-        caller,
-        toSqlTime(startedAt).slice(0, 19),
-        toSqlTime(updatedAt),
-        status,
-        JSON.stringify(transcript),
-        scores ? JSON.stringify(scores) : null,
-      ],
-    );
+    await ensureSchema(db);
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.execute(
+        `INSERT INTO sc_calls (call_id, agent, caller, started_at, updated_at, status, transcript, scores)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE status=VALUES(status), transcript=VALUES(transcript), scores=VALUES(scores), updated_at=VALUES(updated_at)`,
+        [
+          id,
+          agent,
+          caller,
+          toSqlTime(startedAt).slice(0, 19),
+          toSqlTime(updatedAt),
+          status,
+          JSON.stringify(transcript),
+          scores ? JSON.stringify(scores) : null,
+        ],
+      );
 
-    if (Number.isSafeInteger(body.leadId) && body.nextFollowUp !== undefined) {
-      const followupSql =
-        body.nextFollowUp === null
-          ? null
-          : new Date(body.nextFollowUp).toISOString().slice(0, 19).replace("T", " ");
-      await db.execute("UPDATE sc_leads SET followup=? WHERE id=?", [
-        followupSql,
-        body.leadId,
-      ]);
+      if (Number.isSafeInteger(body.leadId) && body.nextFollowUp !== undefined) {
+        const followupSql =
+          body.nextFollowUp === null
+            ? null
+            : new Date(body.nextFollowUp).toISOString().slice(0, 19).replace("T", " ");
+        await conn.execute("UPDATE sc_leads SET followup=? WHERE id=?", [
+          followupSql,
+          body.leadId,
+        ]);
+      }
+      await conn.commit();
+    } catch (e) {
+      await conn.rollback();
+      throw e;
+    } finally {
+      conn.release();
     }
 
     return response({ ok: true, id }, 201);

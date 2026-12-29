@@ -129,7 +129,7 @@ export default function DashboardOverview() {
   }, [tab, reduced]);
   const [panel, setPanel] = useState("");
   const [year, setYear] = useState(0);
-  const [mode, setMode] = useState("auto");
+  const [mode, setMode] = useState("live");
   const [live, setReport] = useState<Report>();
   const [error, setError] = useState("");
   const [revision, refresh] = useState(0);
@@ -371,6 +371,23 @@ export default function DashboardOverview() {
           report={report}
           refresh={() => refresh((n) => n + 1)}
         />
+      )}
+      {showDemo && (
+        <div
+          role="status"
+          style={{
+            margin: "0 auto 12px",
+            maxWidth: 1280,
+            padding: "8px 14px",
+            borderRadius: 10,
+            background: "rgba(245, 158, 11, 0.14)",
+            border: "1px solid rgba(245, 158, 11, 0.45)",
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          Simulation Preview — Sample Data Only. Switch Data Source to MySQL only in Settings to view live workspace metrics.
+        </div>
       )}
       {modules.includes(tab) ? null : tab === "Profile" ? (
         <Profile

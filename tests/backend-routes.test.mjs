@@ -65,3 +65,13 @@ test("sarvam webhook signature verification and attempt parsing", async () => {
   assert.equal(parsed[0], "out:att-1");
   assert.equal(parsed[7], "+919876543210");
 });
+
+test("sliding window rate limiter enforces max requests", async () => {
+  const { checkRateLimit } = await import("../src/lib/rate-limit.ts");
+  const key = "test:ip:" + Date.now();
+  assert.equal(checkRateLimit(key, 2, 60_000).allowed, true);
+  assert.equal(checkRateLimit(key, 2, 60_000).allowed, true);
+  const blocked = checkRateLimit(key, 2, 60_000);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfterSeconds >= 1);
+});

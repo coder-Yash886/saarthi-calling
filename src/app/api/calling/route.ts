@@ -1,6 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 import { getDatabase } from "@/lib/db";
 import { authorized, currentAccount, response } from "@/lib/calling-auth";
+import { ensureSchema } from "@/lib/schema-bootstrap";
 
 async function rows(sql: string, params: (string | number)[] = []) {
   const [result] = await getDatabase().execute<RowDataPacket[]>(sql, params);
@@ -12,7 +13,7 @@ const localTime = "DATE_ADD(started_at,INTERVAL 330 MINUTE)";
 const period =
   "started_at>=DATE_SUB(?,INTERVAL 330 MINUTE) AND started_at<DATE_SUB(?,INTERVAL 330 MINUTE)";
 const counts =
-  "COUNT(*) AS total, SUM(status='resolved') AS resolved, SUM(status='escalated') AS escalated";
+  "COUNT(*) AS total, SUM(status='resolved' OR (status='completed' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(details,'$.outcome')),'') NOT IN ('do_not_call','escalated','human_transfer'))) AS resolved, SUM(status='escalated' OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(details,'$.outcome')),'') IN ('escalated','human_transfer')) AS escalated";
 const fields =
   "call_id AS id,agent,caller,status,transcript, TIMESTAMPDIFF(SECOND,started_at,UTC_TIMESTAMP()) AS elapsed";
 export async function GET(req: Request) {
@@ -22,13 +23,16 @@ export async function GET(req: Request) {
     const year = Number(new URL(req.url).searchParams.get("year"));
     if (!Number.isInteger(year) || year < 2000 || year > 2200)
       return response({}, 400);
+    await ensureSchema(getDatabase());
     const source = process.env.SARVAM_WEBHOOK_SECRET
       ? `(
       SELECT call_id,agent,caller,started_at,updated_at,status,transcript,NULL AS details FROM sc_calls
       UNION ALL
       SELECT call_id,agent,caller,started_at,updated_at,status,transcript,details FROM sc_sarvam_attempts
     ) AS calls`
-      : "sc_calls";
+      : `(
+      SELECT call_id,agent,caller,started_at,updated_at,status,transcript,NULL AS details FROM sc_calls
+    ) AS calls`;
     const range = [year + "-01-01", year + 1 + "-01-01"];
     const [
       monthly,
@@ -119,18 +123,24 @@ export async function GET(req: Request) {
   }
 }
 export async function POST(req: Request) {
-  if (!(await authorized())) return response({}, 401);
-  if (!req.headers.get("content-type")?.startsWith("application/json"))
-    return response({}, 415);
-  const input = await req.json().catch(() => null);
-  if (
-    typeof input?.note !== "string" ||
-    !input.note.trim() ||
-    input.note.length > 1000
-  )
-    return response({}, 400);
-  await getDatabase().execute("INSERT INTO sc_training(note) VALUES(?)", [
-    input.note.trim(),
-  ]);
-  return response({ ok: true });
+  try {
+    if (!(await authorized())) return response({}, 401);
+    if (!req.headers.get("content-type")?.startsWith("application/json"))
+      return response({}, 415);
+    const input = await req.json().catch(() => null);
+    if (
+      typeof input?.note !== "string" ||
+      !input.note.trim() ||
+      input.note.length > 1000
+    )
+      return response({}, 400);
+    const db = getDatabase();
+    await ensureSchema(db);
+    await db.execute("INSERT INTO sc_training(note) VALUES(?)", [
+      input.note.trim(),
+    ]);
+    return response({ ok: true });
+  } catch {
+    return response({ error: "Calling database unavailable" }, 503);
+  }
 }
