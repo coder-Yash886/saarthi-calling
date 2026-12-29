@@ -45,7 +45,7 @@ export function getDatabase(): Pool {
     enableKeepAlive: true,
     ...(process.env.MYSQL_SSL === "true"
       ? { ssl: { rejectUnauthorized: true, verifyIdentity: true } }
-      : {}),
+      : { allowPublicKeyRetrieval: true }),
   });
   globalDb.mysqlPool = pool;
   return pool;

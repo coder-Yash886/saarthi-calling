@@ -572,8 +572,14 @@ export default function DashboardOverview() {
               ))}
               <button
                 onClick={async () => {
-                  await fetch("/api/calling/session", { method: "DELETE" });
-                  location.replace("/login");
+                  try {
+                    const r = await fetch("/api/calling/session", { method: "DELETE" });
+                    if (!r.ok) throw Error();
+                    sessionStorage.removeItem("ks-demo-notes");
+                    location.replace("/login");
+                  } catch {
+                    location.replace("/login");
+                  }
                 }}
               >
                 Sign out

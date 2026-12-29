@@ -81,18 +81,29 @@ export function Playback({
       }
       function fallback() {
         if (token !== generation.current) return;
-        if (!demo || !audio.current) {
+        const player = audio.current;
+        if (!player) {
           unavailable();
           return;
         }
-        const player = audio.current;
-        const key =
-          ({ 0: "intro", 5: "thanks", 6: "closing" } as Record<number, string>)[
-            item.index
-          ] ?? item.clip + "-" + item.index;
-        player.src = "/call-preview/" + key + ".mp3";
-        player.onended = () => next(i + 1);
-        player.play().catch(unavailable);
+        if (demo) {
+          const key =
+            ({ 0: "intro", 5: "thanks", 6: "closing" } as Record<number, string>)[
+              item.index
+            ] ?? item.clip + "-" + item.index;
+          player.src = "/call-preview/" + key + ".mp3";
+          player.onended = () => next(i + 1);
+          player.play().catch(unavailable);
+          return;
+        }
+        const recording = calls.find((c) => c.id === item.id)?.details?.recording;
+        if (recording) {
+          player.src = recording;
+          player.onended = () => set("");
+          player.play().catch(unavailable);
+          return;
+        }
+        unavailable();
       }
       if (
         !window.speechSynthesis ||

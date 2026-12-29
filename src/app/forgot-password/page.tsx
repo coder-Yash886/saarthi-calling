@@ -20,6 +20,7 @@ export default function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [showNew, setShowNew] = React.useState(false);
   const [showConfirm, setShowConfirm] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
   const otpRefs = React.useRef<Array<HTMLInputElement | null>>([]);
 
   React.useEffect(() => {
@@ -29,17 +30,33 @@ export default function ForgotPasswordPage() {
   }, [step, resendIn]);
 
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier.trim());
-  const isPhone = /^[+]?[\d\s-]{10,15}$/.test(identifier.trim());
 
-  function toStep2() {
-    if (!isEmail && !isPhone) {
-      setError("Enter a valid work email or mobile number.");
+  async function toStep2() {
+    if (!isEmail) {
+      setError("Enter a valid work email address.");
       return;
     }
+    setBusy(true);
     setError("");
-    setResendIn(RESEND_SECONDS);
-    setStep(2);
-    setTimeout(() => otpRefs.current[0]?.focus(), 60);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step: "send", identifier: identifier.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Unable to send verification code.");
+        return;
+      }
+      setResendIn(RESEND_SECONDS);
+      setStep(2);
+      setTimeout(() => otpRefs.current[0]?.focus(), 60);
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function handleOtpChange(index: number, value: string) {
@@ -58,16 +75,34 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  function toStep3() {
-    if (otp.join("").length !== 6) {
+  async function toStep3() {
+    const code = otp.join("");
+    if (code.length !== 6) {
       setError("Enter the 6-digit verification code.");
       return;
     }
+    setBusy(true);
     setError("");
-    setStep(3);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step: "verify", identifier: identifier.trim(), code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Invalid or expired verification code.");
+        return;
+      }
+      setStep(3);
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function resetPassword() {
+  async function resetPassword() {
     if (newPassword.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
@@ -76,8 +111,30 @@ export default function ForgotPasswordPage() {
       setError("Passwords do not match.");
       return;
     }
+    setBusy(true);
     setError("");
-    router.push("/login?reset=success");
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          step: "reset",
+          identifier: identifier.trim(),
+          code: otp.join(""),
+          newPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Unable to reset password.");
+        return;
+      }
+      router.push("/login?reset=success");
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const inputCls =
@@ -144,7 +201,7 @@ export default function ForgotPasswordPage() {
           {step === 1 && (
             <div className="space-y-4 animate-page-flip" style={{ transformOrigin: "left center" }}>
               <div className="space-y-2">
-                <label htmlFor="reset-id" className="text-sm font-bold text-foreground">Work Email / Mobile</label>
+                <label htmlFor="reset-id" className="text-sm font-bold text-foreground">Work Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <input
@@ -152,9 +209,9 @@ export default function ForgotPasswordPage() {
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && toStep2()}
-                    type="text"
+                    type="email"
                     autoComplete="email"
-                    placeholder="name@company.com or +91 …"
+                    placeholder="name@company.com"
                     className={inputCls}
                   />
                 </div>
@@ -162,9 +219,10 @@ export default function ForgotPasswordPage() {
               </div>
               <button
                 onClick={toStep2}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2C59] via-[#0D9488] to-[#0F766E] text-white font-extrabold tracking-wide py-3 shadow-lg hover:shadow-emerald-500/30 hover:scale-[1.01] active:scale-[0.99] transition-all"
+                disabled={busy}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2C59] via-[#0D9488] to-[#0F766E] text-white font-extrabold tracking-wide py-3 shadow-lg hover:shadow-emerald-500/30 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-60"
               >
-                Send Reset Link / OTP <ArrowRight className="h-4 w-4" />
+                {busy ? "Sending…" : "Send Reset Link / OTP"} <ArrowRight className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -175,7 +233,6 @@ export default function ForgotPasswordPage() {
                 <span className="text-sm font-bold text-foreground">Enter 6-digit code</span>
                 <p className="text-xs text-muted-foreground">
                   Sent to <span className="font-bold text-foreground">{identifier}</span>
-                  {identifier.startsWith("+") || /^\d/.test(identifier) ? "" : ""} · Demo: any 6 digits work.
                 </p>
                 <div className="flex gap-2 justify-between pt-1">
                   {otp.map((digit, i) => (
@@ -200,7 +257,8 @@ export default function ForgotPasswordPage() {
                   <>Resend code in <span className="font-bold text-foreground tabular-nums">{resendIn}s</span></>
                 ) : (
                   <button
-                    onClick={() => { setResendIn(RESEND_SECONDS); setOtp(["", "", "", "", "", ""]); setTimeout(() => otpRefs.current[0]?.focus(), 60); }}
+                    onClick={() => { setOtp(["", "", "", "", "", ""]); void toStep2(); }}
+                    disabled={busy}
                     className="font-bold text-[#0D9488] dark:text-sky-300 hover:underline"
                   >
                     Resend code
@@ -209,9 +267,10 @@ export default function ForgotPasswordPage() {
               </p>
               <button
                 onClick={toStep3}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2C59] via-[#0D9488] to-[#0F766E] text-white font-extrabold tracking-wide py-3 shadow-lg hover:shadow-emerald-500/30 hover:scale-[1.01] active:scale-[0.99] transition-all"
+                disabled={busy}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2C59] via-[#0D9488] to-[#0F766E] text-white font-extrabold tracking-wide py-3 shadow-lg hover:shadow-emerald-500/30 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-60"
               >
-                <ShieldCheck className="h-4 w-4" /> Verify Code <ArrowRight className="h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" /> {busy ? "Verifying…" : "Verify Code"} <ArrowRight className="h-4 w-4" />
               </button>
               <button onClick={() => { setStep(1); setError(""); }} className="w-full text-sm font-bold text-muted-foreground hover:text-foreground transition-colors">
                 ← Use a different email / mobile
@@ -258,9 +317,10 @@ export default function ForgotPasswordPage() {
               </div>
               <button
                 onClick={resetPassword}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#EA580C] text-white font-extrabold tracking-wide py-3 shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all"
+                disabled={busy}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#EA580C] text-white font-extrabold tracking-wide py-3 shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-60"
               >
-                Reset Password &amp; Sign In <CheckCircle2 className="h-4 w-4" />
+                {busy ? "Resetting…" : "Reset Password & Sign In"} <CheckCircle2 className="h-4 w-4" />
               </button>
             </div>
           )}

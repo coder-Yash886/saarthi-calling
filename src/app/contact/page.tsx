@@ -8,7 +8,34 @@ import { SUPPORT_PHONE, SUPPORT_PHONE_HREF, SUPPORT_EMAIL, KARYA_SAARTHI_URL } f
 
 export default function Contact() {
   const [submitted, setSubmitted] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
   const [form, setForm] = React.useState({ name: "", email: "", message: "" });
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setSubmitted(false);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Unable to send message. Please try again.");
+      } else {
+        setSubmitted(true);
+        setForm({ name: "", email: "", message: "" });
+      }
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const inputCls =
     "w-full px-3 py-2.5 rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent dark:focus:ring-sky-400";
@@ -44,27 +71,26 @@ export default function Contact() {
 
             <form
               className="space-y-4 rounded-3xl border border-slate-300/80 dark:border-[#2B4C73] bg-card/90 backdrop-blur p-6 sm:p-8 shadow-lg"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setSubmitted(true);
-              }}
+              onSubmit={handleSubmit}
             >
               <h2 className="text-lg font-extrabold tracking-wide text-foreground mb-2">Send us a message</h2>
               <div className="space-y-4">
                 <div>
                   <label htmlFor="contact-name" className="block text-sm font-bold text-foreground mb-1.5">Name</label>
-                  <input id="contact-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" className={inputCls} />
+                  <input id="contact-name" required maxLength={100} value={form.name} onChange={(e) => { setForm({ ...form, name: e.target.value }); setSubmitted(false); }} placeholder="Your name" className={inputCls} />
                 </div>
                 <div>
                   <label htmlFor="contact-email" className="block text-sm font-bold text-foreground mb-1.5">Email</label>
-                  <input id="contact-email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@company.com" className={inputCls} />
+                  <input id="contact-email" type="email" required maxLength={254} value={form.email} onChange={(e) => { setForm({ ...form, email: e.target.value }); setSubmitted(false); }} placeholder="name@company.com" className={inputCls} />
                 </div>
                 <div>
                   <label htmlFor="contact-msg" className="block text-sm font-bold text-foreground mb-1.5">Message</label>
-                  <textarea id="contact-msg" required value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="How can we help?" rows={4} className={inputCls} />
+                  <textarea id="contact-msg" required minLength={5} maxLength={4000} value={form.message} onChange={(e) => { setForm({ ...form, message: e.target.value }); setSubmitted(false); }} placeholder="How can we help?" rows={4} className={inputCls} />
                 </div>
-                <Button type="submit" className="w-full py-3 font-extrabold tracking-wide">
-                  {submitted ? (
+                <Button type="submit" disabled={busy || submitted} className="w-full py-3 font-extrabold tracking-wide">
+                  {busy ? (
+                    <>Sending…</>
+                  ) : submitted ? (
                     <>
                       <CheckCircle2 className="mr-2 h-4 w-4" /> Message Sent
                     </>
@@ -75,6 +101,11 @@ export default function Contact() {
                   )}
                 </Button>
               </div>
+              {error && (
+                <div role="alert" className="p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-400/30">
+                  <p className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>
+                </div>
+              )}
               {submitted && (
                 <div role="status" className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-400/30 animate-toast-in">
                   <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">

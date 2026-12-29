@@ -23,7 +23,7 @@ export function Profile({
 }: {
   photo: string;
   updatePhoto: (url: string) => void;
-  account: { name: string; email: string };
+  account: { name: string; email: string; role?: string };
   name: string;
   update: (value: string) => void;
   settings: () => void;
@@ -32,6 +32,7 @@ export function Profile({
   const [draft, setDraft] = useState(name);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   return (
     <main className="work profile">
       <header>
@@ -57,7 +58,7 @@ export function Profile({
           />
           <h2>{name}</h2>
           <p>{account.email}</p>
-          <span>Workspace administrator</span>
+          <span>{account.role || "Workspace administrator"}</span>
           <button
             disabled={busy}
             className="action"
@@ -83,17 +84,37 @@ export function Profile({
         <div>
           <form
             className="dc"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const value = draft.trim();
               if (!value) return;
+              setSaving(true);
+              setNotice("");
               try {
-                localStorage.setItem("ks-profile:" + account.email, value);
+                const res = await fetch("/api/calling/profile", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ name: value }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setNotice(data.error || "Unable to save display name.");
+                  return;
+                }
+                try {
+                  localStorage.setItem("ks-profile:" + account.email, value);
+                } catch {}
                 update(value);
                 setDraft(value);
-                setNotice("Display name saved on this browser.");
+                setNotice(
+                  data.persisted
+                    ? "Display name saved."
+                    : "Display name saved on this browser.",
+                );
               } catch {
-                setNotice("Browser storage is unavailable.");
+                setNotice("Unable to connect. Please try again.");
+              } finally {
+                setSaving(false);
               }
             }}
           >
@@ -120,9 +141,9 @@ export function Profile({
               <span role="status">{notice}</span>
               <button
                 className="action primary"
-                disabled={!draft.trim() || draft.trim() === name}
+                disabled={saving || !draft.trim() || draft.trim() === name}
               >
-                Save changes
+                {saving ? "Saving…" : "Save changes"}
               </button>
             </header>
           </form>

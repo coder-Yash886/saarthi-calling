@@ -69,7 +69,7 @@ function contact(
     throw Error("Check the name, phone and status.");
   return { name: name.trim(), phone, status: stage, consent };
 }
-function Leads({ leads, save }: { leads: Lead[]; save: Write }) {
+function Leads({ leads, save, manage }: { leads: Lead[]; save: Write; manage: boolean }) {
   const [q, search] = useState(""),
     [filter, choose] = useState("All"),
     [batch, review] = useState<Contact[]>([]),
@@ -141,7 +141,7 @@ function Leads({ leads, save }: { leads: Lead[]; save: Write }) {
                 String(d.get("status")),
                 d.has("consent"),
               );
-              if (await save({ action: "import", leads: [row] })) form.reset();
+              if (await save({ action: "lead", ...row })) form.reset();
             } catch {
               notify("Enter a valid name and phone with country code.");
             }
@@ -172,6 +172,7 @@ function Leads({ leads, save }: { leads: Lead[]; save: Write }) {
             receive calls.
           </label>
           <button>Add lead</button>
+          {note && <span role="status">{note}</span>}
         </form>
         <section>
           <h3>Import CSV</h3>
@@ -300,6 +301,14 @@ function Leads({ leads, save }: { leads: Lead[]; save: Write }) {
             <button>Set reminder</button>
           </form>
           {l.followup && <small>{new Date(l.followup).toLocaleString()}</small>}
+          {manage && (
+            <button
+              type="button"
+              onClick={() => save({ action: "delete_lead", id: l.id })}
+            >
+              Delete
+            </button>
+          )}
         </section>
       ))}
     </>
@@ -459,18 +468,26 @@ function Campaigns({ data, save }: { data: Data; save: Write }) {
                 {c.segment} · {rows.length} eligible · {c.state}
               </span>
               {manage && (
-                <button
-                  disabled={!running && !rows.length}
-                  onClick={() =>
-                    save({
-                      action: "state",
-                      id: c.id,
-                      state: running ? "Paused" : "Running",
-                    })
-                  }
-                >
-                  {running ? "Pause" : c.state === "Draft" ? "Start" : "Resume"}
-                </button>
+                <>
+                  <button
+                    disabled={!running && !rows.length}
+                    onClick={() =>
+                      save({
+                        action: "state",
+                        id: c.id,
+                        state: running ? "Paused" : "Running",
+                      })
+                    }
+                  >
+                    {running ? "Pause" : c.state === "Draft" ? "Start" : "Resume"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => save({ action: "delete_campaign", id: c.id })}
+                  >
+                    Delete
+                  </button>
+                </>
               )}
             </div>
             {!rows.length && (
@@ -516,6 +533,10 @@ function History({ year, report }: { year: number; report: Report }) {
       signal: AbortSignal.any([c.signal, AbortSignal.timeout(15000)]),
     })
       .then(async (r) => {
+        if (r.status === 401) {
+          location.replace("/login");
+          return;
+        }
         if (!r.ok) throw Error();
         const value = await r.json();
         if (!c.signal.aborted) set(value);
@@ -767,6 +788,10 @@ export function Operations({
             AbortSignal.timeout(15000),
           ]),
         });
+        if (res.status === 401) {
+          location.replace("/login");
+          return;
+        }
         const value = await res.json();
         if (!res.ok) throw Error(value.error || "Please sign in again.");
         if (!controller.signal.aborted) {
@@ -796,6 +821,10 @@ export function Operations({
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(15000),
       });
+      if (res.status === 401) {
+        location.replace("/login");
+        return false;
+      }
       const value = await res.json();
       if (!res.ok) throw Error(value.error || "Please sign in again.");
       notify(
@@ -908,7 +937,13 @@ export function Operations({
                   {converted} converted out of {data.leads.length} leads.
                 </p>
               )}
-              {tab === "Leads" && <Leads leads={data.leads} save={save} />}
+              {tab === "Leads" && (
+                <Leads
+                  leads={data.leads}
+                  save={save}
+                  manage={data.user.role !== "Calling Agent"}
+                />
+              )}
               {tab === "Follow-ups" && (
                 <Calendar leads={data.leads} save={save} />
               )}

@@ -170,7 +170,45 @@ export async function POST(req: Request) {
       ]);
       return response({ ok: true });
     }
+    if (p.action === "lead") {
+      if (
+        typeof p.name !== "string" ||
+        !p.name.trim() ||
+        p.name.length > 100 ||
+        typeof p.phone !== "string" ||
+        !/^\+[1-9]\d{7,14}$/.test(p.phone) ||
+        !stages.includes(p.status) ||
+        typeof p.consent !== "boolean"
+      )
+        return invalid();
+      const [result] = await db.execute<ResultSetHeader>(
+        "INSERT IGNORE INTO sc_leads(name,phone,status,consent) VALUES (?,?,?,?)",
+        [p.name.trim(), p.phone, p.status, p.consent],
+      );
+      if (!result.affectedRows)
+        return response({ error: "A lead with this phone already exists." }, 409);
+      return response({ ok: true, id: result.insertId }, 201);
+    }
     if (!Number.isSafeInteger(p.id)) return invalid();
+    if (p.action === "delete_lead") {
+      if (user.role === "Calling Agent") return forbidden();
+      const [result] = await db.execute<ResultSetHeader>(
+        "DELETE FROM sc_leads WHERE id=?",
+        [p.id],
+      );
+      if (!result.affectedRows) return response({ error: "Lead not found." }, 404);
+      return response({ ok: true });
+    }
+    if (p.action === "delete_campaign") {
+      if (user.role === "Calling Agent") return forbidden();
+      const [result] = await db.execute<ResultSetHeader>(
+        "DELETE FROM sc_campaigns WHERE id=?",
+        [p.id],
+      );
+      if (!result.affectedRows)
+        return response({ error: "Campaign not found." }, 404);
+      return response({ ok: true });
+    }
     if (p.action === "state") {
       if (user.role === "Calling Agent") return forbidden();
       if (!["Running", "Paused"].includes(p.state)) return invalid();
