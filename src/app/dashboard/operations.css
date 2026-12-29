@@ -1,16 +1,42 @@
 /* Wrap the toolbar and forms, then stack cards when their container narrows. */
-.studio .ops-nav,
 .ops .ops-row {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
-.studio .ops-nav {
-  margin: 4px 0 18px;
-  gap: 6px;
+#manage-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(232px, 100vw - 24px);
+  padding: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  box-shadow: 0 14px 36px #071a3633;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.studio .ops-nav button,
+#manage-menu button {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+  min-height: 44px;
+  border-radius: 11px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+}
+#manage-menu button:is(:hover,:focus-visible) {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #manage-menu:popover-open { animation: manage-enter .18s ease-out }
+  @keyframes manage-enter { from { opacity: 0; transform: translateY(-5px) } }
+}
 .studio .ops :is(button, input:not([type="checkbox"]), select) {
   padding: 10px 13px;
   font-size: 14px;
@@ -22,14 +48,11 @@
   max-width: 100%;
   min-width: 0;
 }
-.studio .ops-nav button[aria-current],
+#manage-menu button[aria-current],
 .studio .ops button {
   background: #235cc2;
   color: white;
   border-color: transparent;
-}
-.studio .ops-nav button:hover {
-  border-color: var(--blue);
 }
 .ops button:disabled {
   opacity: 0.55;
@@ -83,8 +106,7 @@
 .ops .ops-row > div:first-child {
   flex: 1 1 170px;
 }
-.ops :is(a, summary),
-.ops-nav span {
+.ops :is(a, summary) {
   color: var(--ink);
   font-weight: 600;
 }
@@ -115,14 +137,6 @@
   padding-left: 10px;
 }
 @media (max-width: 680px) {
-  .studio .ops-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .studio .ops-nav button {
-    font-size: 13px;
-    padding: 8px 4px;
-  }
   .studio .ops :is(input:not([type="checkbox"]), select) {
     font-size: 16px;
     width: 100%;

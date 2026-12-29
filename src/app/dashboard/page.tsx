@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { ArrowUpRight, Bell, Settings, X } from "lucide-react";
+import { ArrowUpRight, Bell, ChevronDown, Settings, X } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Heatmap, Performance, Mini, Monthly } from "./charts";
 import "./overview.css";
@@ -24,8 +24,9 @@ const tabs = [
   "Live Calls",
   "Saarthi Agents",
   "Conversations",
-  "Training",
+  "Manage",
 ];
+const managedTabs = [...modules, "Training"];
 const routes = [
   ["Leads & dialer", "leads"],
   ["Follow-ups", "followups"],
@@ -75,13 +76,16 @@ export default function DashboardOverview() {
   const [photo, setPhoto] = useState("");
   const [alias, setAlias] = useState("");
   const [tab, setTab] = useState("Overview");
+  const managing = managedTabs.includes(tab);
+  const activeTab = managing ? "Manage" : tab;
   useEffect(() => {
     function sync() {
       const key = location.hash
         .slice(1)
-        .replace(/^ai-agents$/, "saarthi-agents");
+        .replace(/^ai-agents$/, "saarthi-agents")
+        .replace(/^manage$/, "leads");
       setTab(
-        [...tabs, ...modules, "Profile"].find((t) => slug(t) === key) ??
+        [...tabs, ...managedTabs, "Profile"].find((t) => slug(t) === key) ??
           "Overview",
       );
     }
@@ -94,9 +98,24 @@ export default function DashboardOverview() {
   }
   function navigate(t: string) {
     location.hash = slug(t);
-    setTab(t);
+    setTab(t === "Manage" ? "Leads" : t);
     window.scrollTo({ top: 0 });
   }
+  const manageMenu = useRef<HTMLElement>(null);
+  const manageButton = useRef<HTMLButtonElement>(null);
+  function positionMenu() {
+    const menu = manageMenu.current;
+    const button = manageButton.current;
+    if (!menu || !button) return;
+    const rect = button.getBoundingClientRect();
+    menu.style.top = rect.bottom + 8 + "px";
+    menu.style.right = Math.max(12, window.innerWidth - rect.right) + "px";
+    menu.style.maxHeight = Math.max(100, window.innerHeight - rect.bottom - 24) + "px";
+  }
+  useEffect(() => {
+    window.addEventListener("resize", positionMenu);
+    return () => window.removeEventListener("resize", positionMenu);
+  }, []);
   const navigation = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav = navigation.current;
@@ -168,7 +187,7 @@ export default function DashboardOverview() {
     };
   }, [year, router, revision]);
   function open(title: string) {
-    if (tabs.includes(title)) return navigate(title);
+    if (tabs.includes(title) || managedTabs.includes(title)) return navigate(title);
     setPanel(title);
     dialog.current?.showModal();
   }
@@ -272,14 +291,16 @@ export default function DashboardOverview() {
             <small className="demo-mark">Your Trusted Work Companion</small>
           </span>
         </Link>
-        <nav ref={navigation} aria-label="Calling dashboard">
+        <nav ref={navigation} aria-label="Calling dashboard" onScroll={() => { if (manageMenu.current?.matches(":popover-open")) positionMenu(); }}>
           {tabs.map((name) => (
             <button
               key={name}
-              aria-current={tab === name ? "page" : undefined}
-              onClick={() => navigate(name)}
+              aria-current={activeTab === name ? "page" : undefined}
+              ref={name === "Manage" ? manageButton : undefined}
+              popoverTarget={name === "Manage" ? "manage-menu" : undefined}
+              onClick={name === "Manage" ? positionMenu : () => navigate(name)}
             >
-              {tab === name && (
+              {activeTab === name && (
                 <motion.span
                   aria-hidden="true"
                   className="nav-highlight"
@@ -292,6 +313,7 @@ export default function DashboardOverview() {
                 />
               )}
               <span>{name}</span>
+              {name === "Manage" && <ChevronDown size={15} aria-hidden="true" className="inline-block ml-1" />}
             </button>
           ))}
         </nav>
@@ -324,22 +346,22 @@ export default function DashboardOverview() {
           </button>
         </div>
       </header>
-      <div className="ops-nav" role="group" aria-label="Manage workspace">
-        {modules.map((item) => (
+      <nav id="manage-menu" popover="auto" ref={manageMenu} aria-label="Manage workspace">
+        {managedTabs.map((item) => (
           <button
             key={item}
             aria-current={tab === item ? "page" : undefined}
-            onClick={() => navigate(item)}
+            onClick={() => {
+              manageMenu.current?.hidePopover();
+              manageButton.current?.focus({ preventScroll: true });
+              navigate(item);
+            }}
           >
             {item}
+            {item === "Follow-ups" && !!live.due && ` · ${live.due} due`}
           </button>
         ))}
-        {!!live.due && (
-          <button onClick={() => navigate("Follow-ups")}>
-            {live.due} follow-ups due
-          </button>
-        )}
-      </div>
+      </nav>
       {error && <p role="alert">{error}</p>}
       {(modules.includes(tab) || tab === "Analytics") && (
         <Operations
