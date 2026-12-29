@@ -81,15 +81,25 @@ export default function Pipeline() {
 
   async function moveStage(id: number, status: Stage) {
     setUpdatingId(id);
+    setError("");
     try {
       const res = await fetch("/api/calling/operations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "status", id, status }),
       });
+      if (res.status === 401) {
+        location.replace("/login");
+        return;
+      }
       if (res.ok) {
         setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Unable to update lead stage.");
       }
+    } catch {
+      setError("Unable to connect to workspace.");
     } finally {
       setUpdatingId(null);
     }

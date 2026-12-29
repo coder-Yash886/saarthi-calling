@@ -1,5 +1,6 @@
 import { matches, response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
+import { ensureSchema } from "@/lib/schema-bootstrap";
 function valid(v: unknown, n: number) {
   return typeof v === "string" && v.trim().length > 0 && v.length <= n;
 }
@@ -59,21 +60,27 @@ export async function POST(req: Request) {
     return response({ error: "Invalid call snapshot" }, 400);
   const sqlTime = (t: string) =>
     new Date(t).toISOString().slice(0, 23).replace("T", " ");
-  await getDatabase().execute(
-    `INSERT INTO sc_calls (call_id,agent,caller,started_at,updated_at,status,transcript,scores) VALUES(?,?,?,?,?,?,?,?)
+  try {
+    const db = getDatabase();
+    await ensureSchema(db);
+    await db.execute(
+      `INSERT INTO sc_calls (call_id,agent,caller,started_at,updated_at,status,transcript,scores) VALUES(?,?,?,?,?,?,?,?)
  ON DUPLICATE KEY UPDATE status=IF(updated_at<VALUES(updated_at),VALUES(status),status),
  transcript=IF(updated_at<VALUES(updated_at),VALUES(transcript),transcript),
  scores=IF(updated_at<VALUES(updated_at),VALUES(scores),scores),updated_at=GREATEST(updated_at,VALUES(updated_at))`,
-    [
-      id,
-      agent,
-      caller,
-      sqlTime(startedAt).slice(0, 19),
-      sqlTime(updatedAt),
-      status,
-      JSON.stringify(transcript),
-      scores ? JSON.stringify(scores) : null,
-    ],
-  );
-  return response({ ok: true });
+      [
+        id,
+        agent,
+        caller,
+        sqlTime(startedAt).slice(0, 19),
+        sqlTime(updatedAt),
+        status,
+        JSON.stringify(transcript),
+        scores ? JSON.stringify(scores) : null,
+      ],
+    );
+    return response({ ok: true });
+  } catch {
+    return response({ error: "Calling database unavailable" }, 503);
+  }
 }

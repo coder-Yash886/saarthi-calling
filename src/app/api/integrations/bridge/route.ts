@@ -2,6 +2,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { response } from "@/lib/calling-auth";
 import { getDatabase } from "@/lib/db";
 import { verifyIntegrationKey } from "@/lib/integration-auth";
+import { ensureSchema } from "@/lib/schema-bootstrap";
 
 const STAGES = ["Hot", "Warm", "Cold", "Converted"];
 
@@ -11,6 +12,7 @@ export async function GET(req: Request) {
   }
   try {
     const db = getDatabase();
+    await ensureSchema(db);
     const [[leads], [campaigns], [calls], [team], [recentCalls]] =
       await Promise.all([
         db.query<RowDataPacket[]>("SELECT COUNT(*) AS count FROM sc_leads"),
@@ -49,6 +51,7 @@ export async function POST(req: Request) {
 
   const db = getDatabase();
   try {
+    await ensureSchema(db);
     if (body.action === "create_lead") {
       if (
         typeof body.name !== "string" ||
@@ -69,7 +72,7 @@ export async function POST(req: Request) {
     }
 
     if (body.action === "update_lead_status") {
-      if (!Number.isSafeInteger(body.id) || !STAGES.includes(body.status)) {
+      if (!Number.isSafeInteger(body.id) || body.id <= 0 || !STAGES.includes(body.status)) {
         return response({ error: "Invalid lead id or status" }, 400);
       }
       const [res] = await db.execute<ResultSetHeader>(

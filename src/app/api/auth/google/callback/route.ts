@@ -5,10 +5,11 @@ import type { RowDataPacket } from "mysql2";
 import { digest, matches } from "@/lib/calling-auth";
 import { hashPassword } from "@/lib/calling-password";
 import { getDatabase } from "@/lib/db";
+import { ensureSchema, recordAudit } from "@/lib/schema-bootstrap";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const origin = url.origin;
+  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || url.origin;
   const code = url.searchParams.get("code") || "";
   const state = url.searchParams.get("state") || "";
 
@@ -34,6 +35,7 @@ export async function GET(req: Request) {
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(10000),
       body: new URLSearchParams({
         code,
         client_id: clientId,
@@ -52,6 +54,7 @@ export async function GET(req: Request) {
 
     const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      signal: AbortSignal.timeout(10000),
     });
     if (!userRes.ok) {
       return NextResponse.redirect(new URL("/login?error=google_failed", origin));
@@ -70,6 +73,7 @@ export async function GET(req: Request) {
     const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
     const isAdmin = !!adminEmail && matches(email, adminEmail);
     const db = getDatabase();
+    await ensureSchema(db);
 
     if (!isAdmin) {
       const [rows] = await db.execute<RowDataPacket[]>(
@@ -113,6 +117,7 @@ export async function GET(req: Request) {
       maxAge: 28800,
     });
 
+    await recordAudit(db, email, "google_login", isAdmin ? "admin" : "member");
     return NextResponse.redirect(new URL("/dashboard", origin));
   } catch {
     return NextResponse.redirect(new URL("/login?error=google_failed", origin));

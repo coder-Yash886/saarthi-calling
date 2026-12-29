@@ -1,6 +1,7 @@
 import { getDatabase } from "@/lib/db";
 import { response } from "@/lib/calling-auth";
 import { parseAttempt, verified } from "@/lib/sarvam";
+import { ensureSchema } from "@/lib/schema-bootstrap";
 
 export async function POST(req: Request) {
   const secret = process.env.SARVAM_WEBHOOK_SECRET;
@@ -32,15 +33,22 @@ export async function POST(req: Request) {
     return response({}, 400);
   }
   try {
-    await getDatabase().execute(
+    const db = getDatabase();
+    await ensureSchema(db);
+    await db.execute(
       `INSERT INTO sc_sarvam_attempts
  (call_id,agent,caller,started_at,updated_at,status,transcript,phone,facility_id,do_not_call,details)
- VALUES(?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE call_id=call_id`,
+ VALUES(?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE
+ status=IF(updated_at<VALUES(updated_at),VALUES(status),status),
+ transcript=IF(updated_at<VALUES(updated_at),VALUES(transcript),transcript),
+ do_not_call=IF(updated_at<VALUES(updated_at),VALUES(do_not_call),do_not_call),
+ details=IF(updated_at<VALUES(updated_at),VALUES(details),details),
+ updated_at=GREATEST(updated_at,VALUES(updated_at))`,
       values,
     );
     return response({ ok: true });
   } catch {
     console.error("Sarvam delivery storage unavailable");
-    return response({}, 503);
+    return response({ error: "Sarvam delivery storage unavailable" }, 503);
   }
 }

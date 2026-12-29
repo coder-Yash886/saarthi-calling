@@ -46,11 +46,19 @@ export default function LoginPage() {
       setError("Please enter your password.");
       return;
     }
+    setError("");
     setBusy(true);
     try {
       const result = await fetch("/api/calling/session", {signal:AbortSignal.timeout(15000),method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.trim(),password})});
       if (result.ok) router.replace("/dashboard");
-      else setError(result.status === 401 ? "Email or password is incorrect." : "Sign-in unavailable. Please try again.");
+      else {
+        const data = await result.json().catch(() => ({}));
+        setError(
+          result.status === 401
+            ? "Email or password is incorrect."
+            : data.error || "Sign-in unavailable. Please try again.",
+        );
+      }
     } catch { setError("Unable to connect. Please try again."); } finally { setBusy(false); }
   }
 
@@ -113,7 +121,7 @@ export default function LoginPage() {
           <p>Sign in to your Saarthi Calling workspace.</p>
         </div>
         {resetDone && <p className="sc-login-status" role="status"><CheckCircle2 size={18}/> Password reset successful.</p>}
-        {oauthMessage && <p className="sc-login-error" role="alert">{oauthMessage}</p>}
+        {oauthMessage && !error && <p className="sc-login-error" role="alert">{oauthMessage}</p>}
         <a className="sc-google-button" href="/api/auth/google" style={{ textDecoration: "none" }}>
           <svg className="sc-google-icon" aria-hidden="true" viewBox="0 0 48 48" width="20" height="20">
             <path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-3-.4-4.4H24v8.3h11c-.5 2.7-2 5-4.3 6.5v5.4h7c4.1-3.8 5.9-9.1 5.9-15.8z"/>
@@ -132,7 +140,7 @@ export default function LoginPage() {
             <button type="button" onClick={()=>setVisible(!visible)} aria-label={visible ? "Hide password" : "Show password"}>{visible ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
           </div>
           <Link className="sc-forgot" href="/forgot-password">Forgot password?</Link>
-          {error && <p className="sc-login-error" role="alert">{error}</p>}
+          {!otpMode && error && <p className="sc-login-error" role="alert">{error}</p>}
           <button className="sc-login-submit" disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"} <ArrowRight size={19}/></button>
         </form>
         <div className="sc-login-methods">
@@ -153,13 +161,17 @@ export default function LoginPage() {
                 required
               />
               {!otpSent ? (
-                <button className="sc-login-submit" type="button" disabled={otpBusy} onClick={sendOtp} style={{ marginTop: 10 }}>
-                  {otpBusy ? "Sending code…" : "Send 6-digit code"} <ArrowRight size={19}/>
-                </button>
+                <>
+                  {otpMode && error && <p className="sc-login-error" role="alert" style={{ marginTop: 10 }}>{error}</p>}
+                  <button className="sc-login-submit" type="button" disabled={otpBusy} onClick={sendOtp} style={{ marginTop: 10 }}>
+                    {otpBusy ? "Sending code…" : "Send 6-digit code"} <ArrowRight size={19}/>
+                  </button>
+                </>
               ) : (
                 <>
                   <label htmlFor="otp-code" style={{ marginTop: 10 }}>6-digit verification code</label>
                   <input id="otp-code" inputMode="numeric" maxLength={6} value={otpCode} onChange={e=>setOtpCode(e.target.value.replace(/\D/g, ""))} placeholder="123456" required />
+                  {otpMode && error && <p className="sc-login-error" role="alert" style={{ marginTop: 10 }}>{error}</p>}
                   <button className="sc-login-submit" type="submit" disabled={otpBusy} style={{ marginTop: 10 }}>
                     {otpBusy ? "Verifying…" : "Verify & Sign in"} <ArrowRight size={19}/>
                   </button>
