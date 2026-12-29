@@ -81,7 +81,8 @@ export default function LoginPage() {
             {provider} sign-in isn’t connected yet. Please use your work email and password or contact support.
           </p>}
         </div>
-        <p className="sc-login-help"><a href={`mailto:${SUPPORT_EMAIL}`}>Contact support</a><br/>Your Trusted Work Companion</p>
+        <p className="sc-login-help">New to Saarthi Calling? <Link href="/signup">Create account</Link><br/>
+          <a href={`mailto:${SUPPORT_EMAIL}`}>Contact support</a><br/>Your Trusted Work Companion</p>
       </div>
     </main>
   </div>;

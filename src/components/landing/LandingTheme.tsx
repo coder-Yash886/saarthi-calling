@@ -4,7 +4,10 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 
 const key = "ks-landing-theme";
-const read = () => localStorage.getItem(key) === "dark";
+function read() {
+  try { return localStorage.getItem(key) === "dark"; }
+  catch { return document.documentElement.dataset.ksTheme === "dark"; }
+}
 
 function subscribe(update: () => void) {
   window.addEventListener("storage", update);
@@ -18,12 +21,14 @@ function subscribe(update: () => void) {
 export default function LandingTheme() {
   const dark = useSyncExternalStore(subscribe, read, () => false);
   useEffect(() => {
-    document.documentElement.dataset.ksTheme = dark ? "dark" : "light";
+    document.documentElement.dataset.ksTheme = read() ? "dark" : "light";
     return () => document.documentElement.removeAttribute("data-ks-theme");
   }, [dark]);
 
   function toggle() {
-    localStorage.setItem(key, dark ? "light" : "dark");
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.ksTheme = next;
+    try { localStorage.setItem(key, next); } catch { /* Session-only theme. */ }
     window.dispatchEvent(new Event(key));
   }
 

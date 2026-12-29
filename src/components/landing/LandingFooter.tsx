@@ -42,7 +42,7 @@ function CallingFooter() {
       </div>
       <div className="sc-legal">
         <span>© 2026 Karyanex Private Limited</span>
-        <Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link>
+        <Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/terms#consent">Calling consent</Link>
         <a href="#top">Back to top ↑</a>
       </div>
     </div>

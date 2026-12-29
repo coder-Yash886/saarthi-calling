@@ -27,6 +27,7 @@ export type Call = {
   transcript: [string, string][];
 };
 export type Report = {
+  due?: number;
   hasCalls?: boolean;
   account?: { name: string; email: string };
   demo?: boolean;

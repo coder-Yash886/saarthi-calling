@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { animate, AnimatePresence, motion, useInView } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Plus, Headphones, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
 import { SessionLink } from "@/components/landing/SessionLink";
 import LandingTheme from "@/components/landing/LandingTheme";
+import { questions } from "./questions";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
 const motionPreference = "(prefers-reduced-motion: reduce)";
@@ -40,14 +41,6 @@ const outcomes = [
 ];
 const total = outcomes.reduce((sum,item) => sum + item.count, 0);
 
-const questions = [
-  ["Can I try a call without contacting anyone?", "Yes. Pick a name in the sample queue to see a transcript, or use Listen to call to hear Priya’s example in your browser. Neither action dials a phone number."],
-  ["Does Saarthi speak Hindi and English?", "The sample conversation mixes Hindi and English. Its pronunciation depends on your browser’s available voices. Contact us to confirm which languages are available for live calls."],
-  ["How do I add leads for a call?", "Start with the lead’s name, phone number and reason for calling in your CRM. The sample queue here uses fictional contacts, so you can explore it without uploading a list."],
-  ["How do I handle consent and Do Not Disturb?", "Only include people who agreed to receive calls. Check their Do Not Disturb preferences and remove anyone who opts out. This preview doesn’t check consent or screen numbers."],
-  ["What if Saarthi can’t answer a question?", "In the sample, Saarthi asks when a teammate can call back. Your team gets the customer’s question and preferred time so a person can follow up."],
-];
-
 function useRise() {
   const reduced = useReducedMotion();
   return (delay = 0) => ({
@@ -63,15 +56,44 @@ export function Hero() {
   const [paused, setPaused] = useState(false);
   const reduced = useReducedMotion();
   useEffect(() => {
-    if (reduced) video.current?.pause();
-  }, [reduced]);
+    const el = video.current;
+    if (!el) return;
+    if (paused || reduced) {
+      el.pause();
+      return;
+    }
+    let visible = false;
+    const syncPlayback = () => {
+      if (!visible || document.hidden) {
+        el.pause();
+        return;
+      }
+      if (document.readyState !== "complete") return;
+      if (!el.hasAttribute("src")) el.src = "https://cdn.pixabay.com/video/2026/08/14/370570_large.mp4";
+      void el.play().catch(err => {
+        if (err.name !== "AbortError") setPaused(true);
+      });
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncPlayback();
+    });
+    observer.observe(el);
+    window.addEventListener("load",syncPlayback);
+    document.addEventListener("visibilitychange",syncPlayback);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("load",syncPlayback);
+      document.removeEventListener("visibilitychange",syncPlayback);
+      el.pause();
+    };
+  }, [paused, reduced]);
 
   return <section className="sc-hero">
-    <video ref={video} autoPlay={!reduced} muted loop playsInline aria-hidden="true"
-      onPause={() => setPaused(true)} onPlay={() => setPaused(false)}
-      poster="/videos/calling-poster.jpg" src="https://cdn.pixabay.com/video/2026/08/14/370570_large.mp4"/>
+    <video ref={video} preload="none" muted loop playsInline aria-hidden="true"
+      poster="/videos/calling-poster.jpg"/>
     <div className="sc-wrap">
-      <motion.h1 {...rise(.07)}>Your leads get a call.<br/><span>Your team gets time.</span></motion.h1>
+      <motion.h1 {...rise(.07)} initial={reduced ? false : {y:14}}>Your leads get a call.<br/><span>Your team gets time.</span></motion.h1>
       <motion.p {...rise(.14)}>Saarthi Calling phones your leads, answers basic questions and shows you who is interested.</motion.p>
       <motion.div className="sc-actions" {...rise(.21)}>
         <SessionLink className="ks-button ks-button-primary"><ArrowRight size={19}/></SessionLink>
@@ -80,16 +102,16 @@ export function Hero() {
       </motion.div>
     </div>
     {!reduced && <button className="sc-pause" aria-label={paused ? "Play background video" : "Pause background video"}
-      onClick={() => paused ? void video.current?.play().catch(() => setPaused(true)) : video.current?.pause()}>
+      onClick={() => setPaused(!paused)}>
       {paused ? <Play size={17}/> : <Pause size={17}/>}
     </button>}
   </section>;
 }
 
-function Wave() {
+export function Wave() {
   const reduced = useReducedMotion();
   return <span className="sc-wave" aria-hidden="true">
-    {Array.from({length: 48}, (_, i) => <motion.i key={i} style={{height: 5 + Math.round(Math.abs(Math.sin(i*.32)*Math.cos(i*1.7))*30)}}
+    {Array.from({length: 48}, (_, i) => <motion.i key={i} style={{animationDelay: `-${i * .045}s`, height: 5 + Math.round(Math.abs(Math.sin(i*.32)*Math.cos(i*1.7))*30)}}
       animate={reduced ? {} : {scaleY: [.4,1,.65,1]}} transition={{duration:.38,delay:i*.006,ease:"easeOut"}}/>)}
   </span>;
 }
@@ -98,7 +120,19 @@ const ease = "easeOut" as const;
 
 function OutcomeChart() {
   const reduced = useReducedMotion();
-  return <div className="sc-outcomes" data-reveal="2">
+  const meter = useRef<HTMLDivElement>(null);
+  const visible = useInView(meter, {once:true, amount:.35});
+  const [counted, setCounted] = useState(total);
+  const [selected, setSelected] = useState<number | null>(null);
+  useEffect(() => {
+    if (!visible || reduced) return;
+    const animation = animate(0, total, {
+      duration:.9, ease:"easeInOut", onUpdate:value=>setCounted(Math.round(value)),
+    });
+    return () => animation.stop();
+  }, [visible,reduced]);
+  const active = selected === null ? null : outcomes[selected];
+  return <div className="sc-outcomes" data-reveal="2" ref={meter}>
     <h3>Call outcomes</h3>
     <div className="sc-meter">
       <svg viewBox="0 0 200 106" aria-hidden="true">
@@ -106,16 +140,59 @@ function OutcomeChart() {
           const start = outcomes.slice(0,i).reduce((sum,item)=>sum+item.count,0) / total;
           const angle = (start + count/total - .014) * Math.PI;
           return <motion.path key={color} d={`M ${100-88*Math.cos(start*Math.PI)} ${98-88*Math.sin(start*Math.PI)} A88 88 0 0 1 ${100-88*Math.cos(angle)} ${98-88*Math.sin(angle)}`}
-            stroke={color} strokeWidth="14" fill="none"
-            initial={reduced ? false : {pathLength:0}} whileInView={{pathLength:1}} viewport={{once:true}}
-            transition={{duration:reduced ? 0 : .38,delay:reduced ? 0 : i*.065,ease}}/>;
+            stroke={color} fill="none"
+            initial={false}
+            animate={{pathLength:visible || reduced ? 1 : 0, strokeWidth:selected===i ? 18 : 14,
+              opacity:active && selected!==i ? .28 : 1}}
+            transition={reduced ? {duration:0} : {duration:.18,pathLength:{duration:.9*count/total,delay:.9*start,ease:"linear"}}}/>;
         })}
       </svg>
-      <div><strong>{total}</strong>calls</div>
+      <div aria-live="polite"><motion.strong key={selected ?? "all"} initial={reduced ? false : {scale:.92}}
+        animate={{scale:1}} aria-label={active ? undefined : String(total)}>
+        {active ? Math.round(active.count/total*100)+"%" : reduced ? total : counted}
+      </motion.strong>{active ? active.count+" of "+total : "calls"}</div>
     </div>
-    <div>{outcomes.map(({label,count,color})=><div className="sc-row" key={label}>
+    <div>{outcomes.map(({label,count,color},i)=><motion.button className="sc-row" key={label}
+      aria-pressed={selected===i} onClick={()=>setSelected(selected===i ? null : i)}
+      initial={false} animate={{x:visible || reduced ? 0 : 8}}
+      transition={{duration:reduced ? 0 : .26,delay:reduced ? 0 : i*.1}}>
       <i style={{background:color}}/>{label}<b>{count}</b>
-    </div>)}</div>
+    </motion.button>)}</div>
+  </div>;
+}
+
+function LivePreview({call}: {call: typeof queue[number]}) {
+  const reduced = useReducedMotion();
+  const [elapsed, setElapsed] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reduced || paused || !panel.current) return;
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearInterval(timer);
+      if (entry.isIntersecting) timer = window.setInterval(()=>setElapsed(t=>t+1),1000);
+    });
+    observer.observe(panel.current);
+    return () => { observer.disconnect(); window.clearInterval(timer); };
+  }, [paused,reduced]);
+  const [minutes,seconds] = call.time.split(":").map(Number);
+  const totalSeconds = minutes*60 + seconds + elapsed;
+  const speaker = Math.floor(elapsed/4)%2;
+  return <div ref={panel} data-speaker={speaker} data-paused={paused} className="sc-live-preview">
+    <div className="sc-row">
+      <h3><span className="sc-live">Live call</span> · {call.name}</h3>
+      <time>{[Math.floor(totalSeconds/60),totalSeconds%60].map(n=>String(n).padStart(2,"0")).join(":")}</time>
+      {!reduced && <button aria-label={paused ? "Resume call animation" : "Pause call animation"} onClick={()=>setPaused(!paused)}>
+        {paused ? <Play size={15}/> : <Pause size={15}/>}
+      </button>}
+    </div>
+    <div className="sc-signal"><Wave/><span className="sc-orbit" aria-hidden="true"/><Wave/></div>
+    <div className="sc-script">
+      {call.transcript.map((text,i)=><p key={text} data-speaking={!reduced && speaker===i}>
+        <b>{i ? call.name.split(" ")[0] : "Saarthi AI"}</b>{text}
+      </p>)}
+    </div>
   </div>;
 }
 
@@ -133,18 +210,21 @@ export function Preview() {
           aria-controls="preview-call" onClick={()=>setSelected(i)}>
           {selected===i && <motion.span layoutId="queue-selection" className="sc-selection"
             transition={{duration:reduced ? 0 : .25,ease}}/>}
-          <span className="sc-avatar">{name.split(" ").map(part=>part[0]).join("")}</span>
-          <strong>{name}</strong>{i === selected ? <span className="sc-live">Live</span> : <span>Queued</span>}
+          <motion.span className="sc-avatar" initial={false}
+            animate={{scale:selected===i ? 1.06 : 1}}
+            transition={{duration:reduced ? 0 : .22}}>
+            {name.split(" ").map(part=>part[0]).join("")}
+          </motion.span>
+          <strong>{name}</strong>
+          <motion.span key={selected===i ? "active" : "waiting"} className={selected===i ? "sc-live" : ""}
+            initial={reduced ? false : {opacity:.35,y:4}} animate={{opacity:1,y:0}}
+            transition={{duration:reduced ? 0 : .2}}>
+            {selected===i ? "Live" : "Queued"}
+          </motion.span>
         </button>)}
       </div>
-      <div className="sc-current" data-reveal="1" id="preview-call" aria-live="polite" aria-atomic="true">
-        <div className="sc-row"><h3><span className="sc-live">Live call</span> · {call.name}</h3><time>{call.time}</time></div>
-        <div className="sc-signal" key={call.name}>
-          <Wave/><span className="sc-orbit" aria-hidden="true"/><Wave/>
-        </div>
-        <div className="sc-script">
-          {call.transcript.map((text,i) => <motion.p key={text} {...rise(i*.06)}><b key="speaker">{i ? call.name.split(" ")[0] : "Saarthi AI"}</b>{text}</motion.p>)}
-        </div>
+      <div className="sc-current" data-reveal="1" id="preview-call">
+        <LivePreview key={call.name} call={call}/>
       </div>
       <OutcomeChart/>
     </div>
@@ -177,33 +257,52 @@ export function HowItWorks() {
     const outer = track.current;
     if (reduced || !outer) return;
 
-    // Only switch when crossing a boundary, so manual step selection stays usable.
+    const panel = outer.querySelector<HTMLElement>(".sc-how");
+    const header = document.querySelector("header");
+    if (!panel) return;
     let lastZone = -1;
     let frame = 0;
-    function update() {
+    let start = 0;
+    let span = 1;
+    // Use the panel's natural travel. Only measure sizes when layout changes.
+    const measure = () => {
+      const inset = header?.offsetHeight ?? 84;
+      const available = document.documentElement.clientHeight - inset;
+      const height = panel.offsetHeight;
+      start = inset + Math.max(0, (available - height) / 2);
+      span = Math.min(240, height * .42);
+      outer.style.setProperty("--pin", start + "px");
+      schedule();
+    };
+    const update = () => {
       frame = 0;
-      if (!outer) return;
-      // Advance within the section’s own height, without reserving extra scroll space.
-      const { top, height } = outer.getBoundingClientRect();
-      const headerHeight = document.querySelector("header")?.offsetHeight ?? 84;
-      const start = window.innerHeight - 40;
-      const end = Math.max(headerHeight + 40, window.innerHeight - height * 0.55);
-      const progress = (start - top) / Math.max(80, start - end);
-      const zone = Math.max(0, Math.min(steps.length - 1, Math.floor(progress * steps.length)));
+      const progress = (start - outer.getBoundingClientRect().top) / span;
+      const zone = progress < .24 ? 0 : progress < .74 ? 1 : 2;
       if (lastZone !== zone) {
         lastZone = zone;
         setStep(zone);
       }
-    }
+    };
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
     }
-    const observer = new ResizeObserver(schedule);
-    observer.observe(outer);
-    window.addEventListener("scroll", schedule, {passive:true});
-    schedule();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    if (header) observer.observe(header);
+    window.addEventListener("resize", measure);
+    const visibility = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        window.addEventListener("scroll", schedule, {passive:true});
+        schedule();
+      } else window.removeEventListener("scroll", schedule);
+    }, {rootMargin:"120px"});
+    visibility.observe(outer);
+    measure();
     return () => {
       observer.disconnect();
+      visibility.disconnect();
+      window.removeEventListener("resize", measure);
+      outer.style.removeProperty("--pin");
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll",schedule);
     };
@@ -211,8 +310,9 @@ export function HowItWorks() {
 
   return <section className="sc-track" ref={track} id="how-it-works" aria-labelledby="workflow-title">
     <div className="sc-wrap sc-section sc-how">
-    <div>
-      <h2 id="workflow-title">How it works</h2>
+    <h2 id="workflow-title">How it works</h2>
+    <div className="sc-how-body">
+    <div className="sc-step-list">
       <ol className="sc-steps">
         {steps.map(({title,text},i) => <li key={title}>
           <button aria-pressed={step===i} aria-controls="step-example" onClick={()=>setStep(i)}>
@@ -228,7 +328,7 @@ export function HowItWorks() {
     <div className="sc-stage">
       <div className="sc-panel sc-record">
         <div id="step-example" aria-live="polite" aria-atomic="true">
-          <motion.div key={step} initial={reduced ? false : {opacity:0,y:6}}
+          <motion.div key={step} initial={reduced ? false : {opacity:.6,y:4}}
             animate={{opacity:1,y:0}} transition={{duration:reduced ? 0 : .23,ease}}>
             <div className="sc-row"><h3>{current.heading}</h3><small>Sample data</small></div>
             <div className="sc-person"><span className="sc-avatar">PS</span>Priya Shah</div>
@@ -244,6 +344,7 @@ export function HowItWorks() {
       </div>
     </div>
     </div>
+    </div>
   </section>;
 }
 
@@ -255,14 +356,16 @@ export function FeatureCard({index,title,text,label,detail,action,extra}:Feature
   const reveal = useReveal(index);
   const reduced = useReducedMotion();
   const [open,setOpen] = useState(false);
-  return <motion.article className="sc-example sc-panel" {...reveal}
+  const card = useRef<HTMLElement>(null);
+  const inView = useInView(card, {amount:.3});
+  return <motion.article ref={card} data-playing={inView && !reduced} className="sc-example sc-panel sc-after" {...reveal}
     whileHover={reduced ? undefined : {y:-4,transition:{duration:.2,ease}}}>
     <h3>{title}</h3>
     <p>{text}</p>
-    <div className="sc-mini">
+    <div className="sc-mini" key={open ? "expanded" : "collapsed"}>
       {index===0 && <Wave/>}
       {index===1 && <div className="sc-ticks" aria-hidden="true">
-        {Array.from({length:33},(_,i)=><i key={i}/>)}<span>5 PM</span>
+        {Array.from({length:33},(_,i)=><i key={i} style={{animationDelay:i*.026+"s"}}/>)}<span>5 PM</span>
       </div>}
       {index===2 && <div className="sc-transfer" aria-hidden="true">
         <span className="sc-avatar">AI</span><span/><ArrowRight size={16}/><span className="sc-avatar">NS</span>

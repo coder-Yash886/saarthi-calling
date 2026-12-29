@@ -79,3 +79,16 @@ Optional `transcript` is a list of [speaker, message] pairs with speaker
 for understanding, speed, accuracy, resolution and response, in order.
 Live status requires updates at least every 90 seconds. Reporting uses IST.
 Training notes are saved for human review. They do not retrain a model.
+
+### Account registration
+Apply `database/accounts.sql` once after `database/calling.sql` before deploying
+registration. New registrations remain pending until a trusted administrator
+verifies the email and approves access in MySQL:
+`UPDATE sc_accounts SET approved=1 WHERE email='verified@example.com';`
+Approval grants access to the shared calling workspace. Revoke approval to
+block subsequent requests. Configure edge rate limits for registration and
+sign-in before exposing them publicly. Existing environment-based admin login
+continues to work after the migration.
+
+### Operations workspace
+Run database/calling.sql, accounts.sql, sarvam.sql and workspace.sql (all in database/) before enabling the workspace. The latter three scripts are additive. Sessions for registered users use sc_member_sessions. The environment admin can verify identities and grant or revoke access in Team. Approved members share one workspace. Managers and admins manage manual campaign queues. These queues use live lead status and recorded consent, and do not control provider campaigns. Reminders are in-app only. Subscription usage estimates use Samvaad duration received this UTC month.

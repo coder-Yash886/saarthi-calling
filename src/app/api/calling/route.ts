@@ -1,6 +1,6 @@
 import type { RowDataPacket } from "mysql2";
 import { getDatabase } from "@/lib/db";
-import { authorized, response } from "@/lib/calling-auth";
+import { authorized, currentAccount, response } from "@/lib/calling-auth";
 
 async function rows(sql: string, params: (string | number)[] = []) {
   const [result] = await getDatabase().execute<RowDataPacket[]>(sql, params);
@@ -17,7 +17,8 @@ const fields =
   "call_id AS id,agent,caller,status,transcript, TIMESTAMPDIFF(SECOND,started_at,UTC_TIMESTAMP()) AS elapsed";
 export async function GET(req: Request) {
   try {
-    if (!(await authorized())) return response({}, 401);
+    const account = await currentAccount();
+    if (!account) return response({}, 401);
     const year = Number(new URL(req.url).searchParams.get("year"));
     if (!Number.isInteger(year) || year < 2000 || year > 2200)
       return response({}, 400);
@@ -84,15 +85,24 @@ export async function GET(req: Request) {
           : r.transcript,
     });
     return response({
+      due: Number(
+        (
+          await rows(
+            "SELECT COUNT(*) n FROM sc_leads WHERE followup<=UTC_TIMESTAMP()",
+          ).catch(() => [])
+        )[0]?.n || 0,
+      ),
       hasCalls: presence.length > 0,
       account: {
-        name: process.env.ADMIN_NAME || "Karya Saarthi",
+        name: account.name,
         photo:
+          account.owner &&
           process.env.NODE_ENV === "development" &&
           process.env.LOCAL_PROFILE_PHOTO === "true"
             ? "/api/calling/avatar"
             : "",
-        email: process.env.ADMIN_EMAIL,
+        email: account.email,
+        role: account.role,
       },
       monthly,
       previous: previous[0],

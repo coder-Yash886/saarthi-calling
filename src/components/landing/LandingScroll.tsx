@@ -6,6 +6,13 @@ import Lenis from "lenis";
 
 export default function LandingScroll() {
   useEffect(() => {
+    const visibility = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.toggleAttribute("data-offscreen", !entry.isIntersecting);
+      }
+    }, { rootMargin: "100px" });
+    document.querySelectorAll(".calling :is(.cap-voice,.sc-live-preview,.sc-queue)").forEach(el => visibility.observe(el));
+
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let dispose = () => {};
 
@@ -16,6 +23,8 @@ export default function LandingScroll() {
       const lenis = new Lenis({
         autoRaf: true,
         lerp: 0.12,
+        syncTouch: false,
+        prevent: node => node.closest(".ks-clean-nav.is-open") !== null,
         smoothWheel: true,
         anchors: true,
       });
@@ -42,6 +51,7 @@ export default function LandingScroll() {
     sync();
     preference.addEventListener("change", sync);
     return () => {
+      visibility.disconnect();
       preference.removeEventListener("change", sync);
       dispose();
     };

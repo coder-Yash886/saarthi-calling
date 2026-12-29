@@ -10,6 +10,7 @@ import "./overview.css";
 
 import { motion, useReducedMotion } from "framer-motion";
 import { Profile, initials } from "./profile";
+import { Operations, modules } from "./operations";
 import { Workspace } from "./workspace";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,10 @@ export default function DashboardOverview() {
       const key = location.hash
         .slice(1)
         .replace(/^ai-agents$/, "saarthi-agents");
-      setTab([...tabs, "Profile"].find((t) => slug(t) === key) ?? "Overview");
+      setTab(
+        [...tabs, ...modules, "Profile"].find((t) => slug(t) === key) ??
+          "Overview",
+      );
     }
     sync();
     window.addEventListener("hashchange", sync);
@@ -320,8 +324,33 @@ export default function DashboardOverview() {
           </button>
         </div>
       </header>
+      <div className="ops-nav" role="group" aria-label="Manage workspace">
+        {modules.map((item) => (
+          <button
+            key={item}
+            aria-current={tab === item ? "page" : undefined}
+            onClick={() => navigate(item)}
+          >
+            {item}
+          </button>
+        ))}
+        {!!live.due && (
+          <button onClick={() => navigate("Follow-ups")}>
+            {live.due} follow-ups due
+          </button>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
-      {tab === "Profile" ? (
+      {(modules.includes(tab) || tab === "Analytics") && (
+        <Operations
+          key={tab}
+          tab={tab}
+          year={year || new Date().getFullYear()}
+          report={report}
+          refresh={() => refresh((n) => n + 1)}
+        />
+      )}
+      {modules.includes(tab) ? null : tab === "Profile" ? (
         <Profile
           photo={photo}
           updatePhoto={setPhoto}
@@ -471,6 +500,16 @@ export default function DashboardOverview() {
           )}
           {panel === "Notifications" && (
             <>
+              {!!live.due && (
+                <button
+                  onClick={() => {
+                    dialog.current?.close();
+                    navigate("Follow-ups");
+                  }}
+                >
+                  {live.due} pending follow-ups due now
+                </button>
+              )}
               {report.recent.some((c) => c.status === "escalated") ? (
                 report.recent
                   .filter((c) => c.status === "escalated")
