@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from "@/lib/site";
 import { BackButton } from "@/components/ui/back-button";
 
 export default function Terms() {
@@ -14,7 +15,7 @@ export default function Terms() {
             <p className="mt-4"><strong>Use of Service:</strong> Use the platform for lawful purposes only. Do not misuse the dialer for spam or harassment.</p>
             <p className="mt-4"><strong>Accounts:</strong> You are responsible for maintaining the confidentiality of your account credentials.</p>
             <p className="mt-4"><strong>Termination:</strong> We may suspend or terminate accounts that violate these terms.</p>
-            <p className="mt-4"><strong>Contact:</strong> support@karyasaarthi.com</p>
+            <p className="mt-4"><strong>Contact:</strong> {SUPPORT_EMAIL}</p>
           </div>
         </div>
       </main>

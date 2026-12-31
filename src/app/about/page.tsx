@@ -11,7 +11,7 @@ export default function About() {
             Saarthi Calling is a 1-tap calling & lead follow-up CRM built for telecallers, agents, and field teams.
           </p>
           <p className="text-muted-foreground mb-8">
-            Powered by Karya Saarthi, we help businesses close more deals with click-to-call dialing, automated
+            Powered by Karya Saarthi, we help businesses close more deals with structured call logging, in-app
             WhatsApp follow-ups, and a visual deal pipeline.
           </p>
           <div className="min-w-0 rounded-2xl border border-border bg-card p-5 sm:p-8">

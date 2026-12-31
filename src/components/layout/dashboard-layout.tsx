@@ -6,7 +6,7 @@ import { LogoBadge, BrandName } from "@/components/layout/logo-badge";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Phone, Bell, Search, User, CheckCheck, Clock, PhoneIncoming } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 interface DashboardSearchContextValue {
@@ -30,34 +30,47 @@ interface NotificationItem {
   time: string;
   unread: boolean;
   type: "call" | "followup";
+  href: string;
 }
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "n1",
-    title: "Callback due: Aarav Sharma",
-    detail: "Follow-up scheduled for 2BHK Whitefield inquiry.",
-    time: "5m ago",
-    unread: true,
-    type: "followup",
-  },
-  {
-    id: "n2",
-    title: "Missed call from Priya Nair",
-    detail: "+91 98450 22190 • Auto-logged to 1-Tap Dialer.",
-    time: "18m ago",
-    unread: true,
-    type: "call",
-  },
-  {
-    id: "n3",
-    title: "Site visit confirmed",
-    detail: "Rohan Verma confirmed tomorrow at 11:00 AM.",
-    time: "1h ago",
-    unread: false,
-    type: "followup",
-  },
-];
+interface ApiFollowUp {
+  id: string;
+  leadName: string;
+  type: string;
+  dueAt: string;
+  status: string;
+  createdAt?: string;
+}
+
+interface ApiCallLog {
+  id: string;
+  phone: string;
+  disposition: string;
+  durationSeconds: number;
+  createdAt: string;
+  lead?: { name?: string } | null;
+}
+
+function formatRelativeTime(iso?: string): string {
+  if (!iso) return "";
+  const timestamp = new Date(iso).getTime();
+  if (Number.isNaN(timestamp)) return "";
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (diffSeconds < 60) return "just now";
+  const minutes = Math.floor(diffSeconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "1d ago" : `${days}d ago`;
+}
+
+function formatCallDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
+  const minutes = Math.floor(seconds / 60);
+  const remaining = seconds % 60;
+  return minutes > 0 ? `${minutes}m ${remaining}s` : `${remaining}s`;
+}
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -65,13 +78,70 @@ interface DashboardLayoutProps {
 
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileSidebar, setMobileSidebar] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [notifOpen, setNotifOpen] = React.useState(false);
-  const [notifications, setNotifications] = React.useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = React.useState<NotificationItem[]>([]);
   const notifRef = React.useRef<HTMLDivElement | null>(null);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
+
+  React.useEffect(() => {
+    let active = true;
+
+    async function loadNotifications() {
+      try {
+        const [followUpsRes, callsRes] = await Promise.all([
+          fetch("/api/followups"),
+          fetch("/api/calls"),
+        ]);
+        if (!active) return;
+
+        const followUpsData = followUpsRes.ok ? await followUpsRes.json() : {};
+        const callsData = callsRes.ok ? await callsRes.json() : {};
+        if (!active) return;
+
+        const followUps: ApiFollowUp[] = Array.isArray(followUpsData.followUps)
+          ? followUpsData.followUps
+          : [];
+        const calls: ApiCallLog[] = Array.isArray(callsData.calls) ? callsData.calls : [];
+
+        const followUpItems: NotificationItem[] = followUps
+          .filter((fu) => fu.status !== "done")
+          .sort((a, b) => (a.status === "overdue" ? -1 : 0) - (b.status === "overdue" ? -1 : 0))
+          .slice(0, 4)
+          .map((fu) => ({
+            id: `fu-${fu.id}`,
+            title: `${fu.status === "overdue" ? "Overdue follow-up" : "Follow-up"}: ${fu.leadName}`,
+            detail: `${fu.type === "visit" ? "Visit" : fu.type === "whatsapp" ? "WhatsApp" : "Call"} • Due ${fu.dueAt}`,
+            time: fu.status === "overdue" ? "overdue" : formatRelativeTime(fu.createdAt),
+            unread: true,
+            type: "followup",
+            href: "/dashboard/followups",
+          }));
+
+        const callItems: NotificationItem[] = calls.slice(0, 4).map((call) => ({
+          id: `call-${call.id}`,
+          title: `Call logged: ${call.lead?.name || call.phone}`,
+          detail: `${call.disposition} • ${formatCallDuration(call.durationSeconds)}`,
+          time: formatRelativeTime(call.createdAt),
+          unread: false,
+          type: "call",
+          href: "/dashboard/leads",
+        }));
+
+        setNotifications([...followUpItems, ...callItems].slice(0, 8));
+      } catch {
+        if (active) setNotifications([]);
+      }
+    }
+
+    void loadNotifications();
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   React.useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -87,6 +157,14 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   function markAllRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+  }
+
+  function openNotification(n: NotificationItem) {
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item)),
+    );
+    setNotifOpen(false);
+    router.push(n.href);
   }
 
   return (
@@ -162,11 +240,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                       {notifications.map((n) => (
                         <div
                           key={n.id}
-                          onClick={() =>
-                            setNotifications((prev) =>
-                              prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item)),
-                            )
-                          }
+                          onClick={() => openNotification(n)}
                           className={cn(
                             "flex items-start gap-2.5 rounded-xl p-2.5 text-left transition-colors cursor-pointer",
                             n.unread ? "bg-sky-500/10 hover:bg-sky-500/15" : "hover:bg-muted/60",
@@ -183,6 +257,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                           {n.unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sky-500" />}
                         </div>
                       ))}
+                      {notifications.length === 0 && (
+                        <p className="px-1 py-4 text-center text-xs text-muted-foreground">
+                          No recent activity yet.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

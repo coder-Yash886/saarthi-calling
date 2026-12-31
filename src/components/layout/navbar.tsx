@@ -70,7 +70,7 @@ export function Navbar() {
               <User className="h-4 w-4" /> Login
             </Button>
           </Link>
-          <Link href="/signup">
+          <Link href="/contact">
             <Button
               size="sm"
               className="flex items-center gap-1.5 bg-gradient-to-r from-[#0D9488] to-[#0F766E] hover:from-[#0F766E] hover:to-[#0F2C59] text-white font-extrabold px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all"
@@ -116,7 +116,7 @@ export function Navbar() {
                   <User className="mr-2 h-4 w-4" /> Login
                 </Button>
               </Link>
-              <Link href="/signup" onClick={() => setOpen(false)} className="flex-1">
+              <Link href="/contact" onClick={() => setOpen(false)} className="flex-1">
                 <Button className="w-full font-extrabold bg-gradient-to-r from-[#0D9488] to-[#0F766E] hover:from-[#0F766E] hover:to-[#0F2C59] text-white">
                   Get Started <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>

@@ -2,46 +2,27 @@
 
 import React from "react";
 import { Phone, MessageCircle, Layout, Tag, Users, BarChart3, Upload, MousePointerClick, BellRing, Trophy } from "lucide-react";
+import { DEFAULT_SITE_CALLING_CONTENT, type SiteCallingContent } from "@/lib/siteContent";
 
-const features = [
-  {
-    icon: Phone,
-    title: "1-Tap Smart Calling & Call Logs",
-    desc: "Click-to-call dialer with automatic call duration tracking, call disposition tags (Interested, Call Back, Site Visit Scheduled, Not Reachable), and quick voice/text notes.",
-  },
-  {
-    icon: MessageCircle,
-    title: "Zero-Miss Follow-Up Engine",
-    desc: "Automated Today's Follow-Ups, Overdue, and Upcoming reminders with instant WhatsApp template message triggers.",
-  },
-  {
-    icon: Layout,
-    title: "Visual Lead & Deal Pipeline",
-    desc: "Kanban & list view stages (New Lead → Contacted → Demo/Site Visit → Negotiation → Closed Won).",
-  },
-  {
-    icon: Tag,
-    title: "Property / Catalog & Client Matching",
-    desc: "Tag client requirements and auto-match with available listings/services.",
-  },
-  {
-    icon: Users,
-    title: "Team & Partner Network Sync",
-    desc: "Assign leads to telecallers/agents, track team call performance, and monitor conversion analytics.",
-  },
-  {
-    icon: BarChart3,
-    title: "Site & Client Visit Tracking",
-    desc: "Schedule field visits, geo-verified check-ins, and track visit-to-deal conversion.",
-  },
-];
+const ICONS = {
+  phone: Phone,
+  message: MessageCircle,
+  layout: Layout,
+  tag: Tag,
+  users: Users,
+  chart: BarChart3,
+} as const;
 
-const workflow = [
-  { n: "01", icon: Upload, title: "Import Leads", desc: "Upload or sync from your CRM in seconds." },
-  { n: "02", icon: MousePointerClick, title: "One-Tap Dial", desc: "Click-to-call with auto disposition tags." },
-  { n: "03", icon: BellRing, title: "Auto Follow-Up", desc: "WhatsApp reminders so no lead goes cold." },
-  { n: "04", icon: Trophy, title: "Close Deals", desc: "Track the pipeline and win more business." },
-];
+const WORKFLOW_ICONS = {
+  upload: Upload,
+  click: MousePointerClick,
+  bell: BellRing,
+  trophy: Trophy,
+} as const;
+
+
+
+
 
 const orbitPositions = [
   "top-[36px] left-1/2 -translate-x-1/2",
@@ -50,14 +31,29 @@ const orbitPositions = [
   "left-2 top-1/2 -translate-y-1/2",
 ];
 
-export function Features() {
+export function Features({
+  content = DEFAULT_SITE_CALLING_CONTENT,
+}: {
+  content?: SiteCallingContent;
+}) {
+  const features = content.features.map((f) => ({
+    ...f,
+    icon: ICONS[f.icon] ?? Phone,
+  }));
+  const workflow = content.workflow.map((step, i) => ({
+    ...step,
+    n: String(i + 1).padStart(2, "0"),
+    icon: WORKFLOW_ICONS[step.icon] ?? Upload,
+  }));
+  const featuresHeading = content.featuresHeading;
+  const workflowHeading = content.workflowHeading;
   return (
     <section className="w-full min-w-0 max-w-full overflow-x-clip bg-muted/40 dark:bg-[#0B192C]">
       <div className="w-full px-4 py-20 sm:px-8 md:py-28 lg:px-12 xl:px-16">
         <div className="text-center mb-14">
-          <h2 className="text-3xl md:text-5xl font-extrabold tracking-wide text-foreground text-balance">Everything a telecaller needs</h2>
+          <h2 className="text-3xl md:text-5xl font-extrabold tracking-wide text-foreground text-balance">{featuresHeading.title}</h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            From the first dial to the closed deal — calling, follow-ups, and pipeline in one place.
+            {featuresHeading.subtitle}
           </p>
         </div>
 
@@ -69,9 +65,9 @@ export function Features() {
 
         {/* Circular orbital workflow */}
         <div className="mt-24 text-center">
-          <h2 className="text-3xl md:text-5xl font-extrabold tracking-wide text-foreground text-balance">Built around your calling workflow</h2>
+          <h2 className="text-3xl md:text-5xl font-extrabold tracking-wide text-foreground text-balance">{workflowHeading.title}</h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
-            Four steps, one loop — import, dial, follow up, close. Watch it turn below.
+            {workflowHeading.subtitle}
           </p>
         </div>
 
@@ -108,7 +104,13 @@ export function Features() {
   );
 }
 
-function WorkflowCard({ step, orbit = false }: { step: (typeof workflow)[number]; orbit?: boolean }) {
+function WorkflowCard({
+  step,
+  orbit = false,
+}: {
+  step: { n: string; icon: React.ComponentType<React.SVGProps<SVGSVGElement>>; title: string; desc: string };
+  orbit?: boolean;
+}) {
   const Icon = step.icon;
   return (
     <div

@@ -21,7 +21,7 @@ const STEPS = [
     title: "One-Tap Dial",
     tagline: "Click to call, tag the outcome",
     desc: "Tap any lead to dial instantly. Every call is logged with duration, and one tap tags the outcome — Interested, Call Back, Site Visit Scheduled, or Not Reachable.",
-    points: ["1-tap click-to-call dialer", "Automatic call logs & duration", "Disposition tags on every call"],
+    points: ["Copy phone numbers & call from your phone", "Structured call outcome & duration logging", "Disposition tags on every call"],
   },
   {
     n: "03",

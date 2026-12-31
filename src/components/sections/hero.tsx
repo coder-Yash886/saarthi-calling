@@ -5,20 +5,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Phone, ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_SITE_CALLING_CONTENT, type SiteCallingContent } from "@/lib/siteContent";
 
-const SHOWCASE_LEADS = [
-  { name: "Rajesh Verma", phone: "+91 98765 43210", city: "Delhi · 2BHK inquiry", time: "10:14 AM", status: "Interested", pill: "bg-emerald-600 text-white", note: "Wants a site visit this weekend. Brochure shared on WhatsApp." },
-  { name: "Priya Sharma", phone: "+91 91234 56789", city: "Noida · Referral lead", time: "10:02 AM", status: "Site Visit Scheduled", pill: "bg-sky-600 text-white", note: "Visit confirmed for tomorrow, 11:00 AM. Budget flexible." },
-  { name: "Amit Singh", phone: "+91 99887 76655", city: "Gurgaon · Facebook Ads", time: "9:48 AM", status: "Not Received", pill: "bg-rose-600 text-white", note: "Phone switched off. Auto follow-up queued for 12:00 PM." },
-  { name: "Neha Gupta", phone: "+91 98111 22233", city: "Delhi · Website lead", time: "9:30 AM", status: "Call Back", pill: "bg-amber-500 text-slate-950", note: "Requested a callback after 6 PM. Price discussion pending." },
-] as const;
+const TONE_PILL: Record<string, string> = {
+  emerald: "bg-emerald-600 text-white",
+  sky: "bg-sky-600 text-white",
+  rose: "bg-rose-600 text-white",
+  amber: "bg-amber-500 text-slate-950",
+  slate: "bg-slate-600 text-white",
+};
 
-const METRICS = [
-  { label: "Leads Managed", end: 12.4, decimals: 1, suffix: "K+" },
-  { label: "Calls Connected", end: 48, decimals: 0, suffix: "K+" },
-  { label: "Follow-Ups Auto", end: 94, decimals: 0, suffix: "%" },
-  { label: "Deals Closed", end: 2.1, decimals: 1, prefix: "₹", suffix: " Cr+" },
-];
+type ShowcaseLead = SiteCallingContent["showcaseLeads"][number];
 
 function CountUp({ end, decimals = 0, prefix = "", suffix = "" }: { end: number; decimals?: number; prefix?: string; suffix?: string }) {
   const [value, setValue] = React.useState(0);
@@ -44,21 +41,27 @@ function CountUp({ end, decimals = 0, prefix = "", suffix = "" }: { end: number;
   );
 }
 
-function LeadFlipShowcase() {
+function LeadFlipShowcase({ leads }: { leads: ShowcaseLead[] }) {
   const [[index, direction], setIndex] = React.useState<[number, number]>([0, 1]);
   const [paused, setPaused] = React.useState(false);
-
-  const go = React.useCallback((dir: number) => {
-    setIndex(([i]) => [(i + dir + SHOWCASE_LEADS.length) % SHOWCASE_LEADS.length, dir]);
-  }, []);
+  const count = leads.length;
 
   React.useEffect(() => {
-    if (paused) return;
+    setIndex([0, 1]);
+  }, [count]);
+
+  const go = React.useCallback((dir: number) => {
+    if (count < 2) return;
+    setIndex(([i]) => [(i + dir + count) % count, dir]);
+  }, [count]);
+
+  React.useEffect(() => {
+    if (paused || count < 2) return;
     const t = setInterval(() => go(1), 4000);
     return () => clearInterval(t);
-  }, [paused, go]);
+  }, [paused, go, count]);
 
-  const lead = SHOWCASE_LEADS[index];
+  const lead = leads[Math.min(index, count - 1)] ?? DEFAULT_SITE_CALLING_CONTENT.showcaseLeads[0];
 
   return (
     <div
@@ -87,7 +90,7 @@ function LeadFlipShowcase() {
                   <p className="text-xs sm:text-sm text-muted-foreground truncate">{lead.city}</p>
                 </div>
               </div>
-              <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-wide ${lead.pill}`}>{lead.status}</span>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-wide ${TONE_PILL[lead.tone] || TONE_PILL.slate}`}>{lead.status}</span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{lead.note}</p>
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
@@ -112,7 +115,7 @@ function LeadFlipShowcase() {
           <ChevronLeft className="h-5 w-5" />
         </button>
         <div className="flex gap-2">
-          {SHOWCASE_LEADS.map((l, i) => (
+          {leads.map((l, i) => (
             <button
               key={l.name}
               onClick={() => setIndex([i, i >= index ? 1 : -1])}
@@ -134,7 +137,13 @@ function LeadFlipShowcase() {
   );
 }
 
-export function Hero() {
+export function Hero({
+  content = DEFAULT_SITE_CALLING_CONTENT,
+}: {
+  content?: SiteCallingContent;
+}) {
+  const showcaseLeads = content.showcaseLeads;
+  const metrics = content.metrics;
   return (
     <section className="relative overflow-hidden bg-background">
       <div className="absolute inset-0 pointer-events-none">
@@ -146,22 +155,21 @@ export function Hero() {
         <div className="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12">
           <div className="lg:col-span-7 text-center lg:text-left">
             <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 dark:bg-[#102A43] px-4 py-1.5 text-xs font-extrabold text-accent dark:text-sky-300 uppercase tracking-wider mb-6 border border-primary/20 dark:border-[#2B4C73]">
-              Live CRM Demo Available
+              {content.hero.badge}
             </span>
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-wide text-foreground text-balance leading-[1.08]">
-              India&apos;s Smartest <br />
+              {content.hero.title} <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent via-highlight to-primary dark:from-sky-300 dark:via-teal-300 dark:to-amber-300">
-                1-Tap Calling &amp; Lead Follow-Up CRM
+                {content.hero.highlight}
               </span>
             </h1>
             <p className="mt-6 text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              Close more deals with click-to-call dialing, automated WhatsApp follow-ups,
-              and a visual deal pipeline — built for telecallers, agents, and field teams.
+              {content.hero.subtitle}
             </p>
             <div className="mt-10 flex justify-center lg:justify-start">
-              <Link href="/demo" className="w-full sm:w-auto">
+              <Link href={content.hero.ctaHref} className="w-full sm:w-auto">
                 <Button size="lg" className="w-full sm:w-auto px-8 py-4 text-base font-extrabold tracking-wide shadow-lg shadow-emerald-500/25">
-                  Launch Saarthi Calling Free <ArrowRight className="ml-2 h-5 w-5" />
+                  {content.hero.ctaLabel} <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
             </div>
@@ -184,23 +192,25 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="mt-14 sm:mt-16">
-          <LeadFlipShowcase />
-        </div>
+        {showcaseLeads.length > 0 && (
+          <div className="mt-14 sm:mt-16">
+            <LeadFlipShowcase leads={showcaseLeads} />
+          </div>
+        )}
 
         {/* Animated metrics ticker — glides horizontally, pauses on hover */}
         <div className="relative mt-14 overflow-hidden" aria-label="Key metrics">
           <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-background to-transparent" />
           <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-background to-transparent" />
           <div className="animate-marquee flex w-max gap-4 pr-4">
-            {[...METRICS, ...METRICS].map((stat, i) => (
+            {[...metrics, ...metrics].map((stat, i) => (
               <div
                 key={`${stat.label}-${i}`}
-                aria-hidden={i >= METRICS.length}
+                aria-hidden={i >= metrics.length}
                 className="flex min-w-[220px] sm:min-w-[260px] flex-col items-center rounded-2xl border border-slate-300/80 dark:border-[#2B4C73] bg-card/80 backdrop-blur px-6 py-5 shadow-sm"
               >
                 <div className="text-3xl font-extrabold tracking-wide text-foreground">
-                  <CountUp end={stat.end} decimals={stat.decimals} prefix={stat.prefix ?? ""} suffix={stat.suffix} />
+                  <CountUp end={stat.end} decimals={stat.decimals} prefix={stat.prefix} suffix={stat.suffix} />
                 </div>
                 <div className="mt-1 text-[11px] font-extrabold text-muted-foreground uppercase tracking-[0.18em]">{stat.label}</div>
               </div>
